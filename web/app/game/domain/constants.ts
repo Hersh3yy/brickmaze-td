@@ -66,9 +66,10 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
   brutal: {
     id: 'brutal',
     label: 'Brutal',
-    tagline: '10 lives · +57% HP · Heavy armor · +75% XP',
+    tagline: '10 lives · +73% HP · Heavy armor · +75% XP',
     startingLives: 10,
-    hpMult: 1.45,
+    // 2 Dec 2026: 1.45 -> 1.52, so Brutal stays above the tougher Hard. Bot wins 14 -> 10 of 100.
+    hpMult: 1.52,
     speedMult: 1.15,
     armorBonus: 0.1,
     xpMult: 1.75,
