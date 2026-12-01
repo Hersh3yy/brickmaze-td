@@ -4,7 +4,6 @@
  * are baked once per character, facing and flash; each frame only blits.
  */
 import { INK, type Character } from '~/lore/house';
-import { refineGrid } from '~/game/worlds/refine';
 import {
   BOARD_H,
   BOARD_W,
@@ -23,10 +22,10 @@ import {
   type PlayerId,
   type SpellKind,
   type TeamId,
-  type UnitKind,
 } from './rules';
-import type { Building, Fx, MatchState, Unit } from './simulation';
+import type { Building, Fx, HitPower, MatchState, Unit } from './simulation';
 import { SIDES } from './theme';
+import { dirOf, modelSprite, whiteOf, type ModelSprite } from './models';
 
 /** Canvas pixels per board pixel. */
 export const RES = 2;
@@ -44,16 +43,16 @@ export interface Overlay {
   aim: { spell: SpellKind; radius: number } | null;
 }
 
-const UNIT_SCALE: Record<UnitKind, number> = { melee: 1.5, ranged: 1.5, heavy: 1.9 };
 const SPELL_COLOUR: Record<SpellKind, string> = { blast: '#F59E0B', heal: '#34D399', rush: '#FDE047' };
-const SHOT_COLOUR: Record<TeamId, string> = { 0: '#B3202A', 1: '#F4F1EA' };
-
-interface Baked {
-  canvas: HTMLCanvasElement;
-  /** Size in board pixels at scale 1. */
-  w: number;
-  h: number;
-}
+/** What each team's ranged units spit: cherry stones for the toys, paper wads for the mice. */
+const SHOT_COLOUR: Record<TeamId, [string, string]> = { 0: ['#B3202A', '#F28080'], 1: ['#E9E4D8', '#FFFFFF'] };
+const BOLT_COLOUR: Record<TeamId, string> = { 0: '#9FD8FF', 1: '#FFB38A' };
+/** Hit bursts: a counter lands big and warm, a poor match small and grey. */
+const BURST: Record<HitPower, { rays: number; len: number; colour: string; core: string }> = {
+  strong: { rays: 8, len: 11, colour: '#FDBA3B', core: '#FFF4C2' },
+  normal: { rays: 4, len: 7, colour: '#F1F5F9', core: '#FFFFFF' },
+  weak: { rays: 0, len: 4, colour: '#94A3B8', core: '#CBD5E1' },
+};
 
 function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -62,43 +61,13 @@ function makeCanvas(w: number, h: number) {
   return c;
 }
 
-/** Refined (Scale2x) grid painted 1 canvas pixel per refined pixel, optionally mirrored or flat white. */
-function bakeGrid(grid: string[], palette: Record<string, string>, flip: boolean, white: boolean): Baked {
-  const fine = refineGrid(grid);
-  const h = fine.length;
-  const w = fine[0]?.length ?? 0;
-  const c = makeCanvas(w, h);
-  const ctx = c.getContext('2d')!;
-  for (let y = 0; y < h; y++) {
-    const row = fine[y]!;
-    for (let x = 0; x < w; x++) {
-      const ch = row[x]!;
-      if (ch === '.') continue;
-      const colour = white ? '#FFFFFF' : palette[ch];
-      if (!colour) continue;
-      ctx.fillStyle = colour;
-      ctx.fillRect(flip ? w - 1 - x : x, y, 1, 1);
-    }
-  }
-  // A refined grid has two pixels per art pixel; one art pixel is one board pixel.
-  return { canvas: c, w: w / 2, h: h / 2 };
-}
-
-/** A character as a small image for the UI (cards, buttons). Cached per character and facing. */
-const iconCache = new Map<string, string>();
-export function characterIconUrl(ch: Character, flip = false): string {
-  const key = `${ch.name}:${flip ? 1 : 0}`;
-  const hit = iconCache.get(key);
-  if (hit) return hit;
-  const url = bakeGrid(ch.frames[0]!, ch.palette, flip, false).canvas.toDataURL();
-  iconCache.set(key, url);
-  return url;
-}
+const ease = (t: number) => Math.sin(Math.min(1, Math.max(0, t)) * Math.PI);
 
 export class SiegeRenderer {
   private ctx: CanvasRenderingContext2D;
   private bg: HTMLCanvasElement | null = null;
-  private sprites = new Map<string, Baked>();
+  private shake = 0;
+  private lastDraw = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     canvas.width = BOARD_W * RES;
@@ -106,35 +75,54 @@ export class SiegeRenderer {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  private sprite(ch: Character, frame: number, flip: boolean, white = false): Baked {
-    const key = `${ch.name}:${frame}:${flip ? 1 : 0}:${white ? 1 : 0}`;
-    let s = this.sprites.get(key);
-    if (!s) {
-      s = bakeGrid(ch.frames[frame % ch.frames.length]!, ch.palette, flip, white);
-      this.sprites.set(key, s);
+  /** Draw a baked model with its ground point at (x, y) board pixels. */
+  private model(s: ModelSprite, x: number, y: number, opts: { scale?: number; alpha?: number; white?: boolean; tilt?: number } = {}) {
+    const ctx = this.ctx;
+    const scale = (opts.scale ?? 1) / RES;
+    const img = opts.white ? whiteOf(s) : s.canvas;
+    if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+    if (opts.tilt) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(opts.tilt);
+      ctx.drawImage(img, -s.groundX * scale, -s.groundY * scale, img.width * scale, img.height * scale);
+      ctx.restore();
+    } else {
+      const snap = (v: number) => Math.round(v * RES) / RES;
+      ctx.drawImage(img, snap(x - s.groundX * scale), snap(y - s.groundY * scale), img.width * scale, img.height * scale);
     }
-    return s;
+    if (opts.alpha !== undefined) ctx.globalAlpha = 1;
   }
 
-  /** Draw a sprite with its feet at (x, y) in board pixels. */
-  private blit(s: Baked, x: number, y: number, scale: number, alpha = 1) {
-    const ctx = this.ctx;
-    const w = s.w * scale;
-    const h = s.h * scale;
-    if (alpha !== 1) ctx.globalAlpha = alpha;
-    // The context is already scaled by RES; snap to whole canvas pixels so pixel art stays crisp.
-    const snap = (v: number) => Math.round(v * RES) / RES;
-    ctx.drawImage(s.canvas, snap(x - w / 2), snap(y - h), snap(w), snap(h));
-    if (alpha !== 1) ctx.globalAlpha = 1;
+  private character(team: TeamId, kind: BuildingKind): Character {
+    return SIDES[team].buildings[kind].character;
+  }
+
+  /** Big moments shake the board a little: a building falls, a blast lands, a heavy counter hits. */
+  private updateShake(state: MatchState, now: number) {
+    const dt = this.lastDraw ? Math.min(0.1, (now - this.lastDraw) / 1000) : 0;
+    this.lastDraw = now;
+    this.shake = Math.max(0, this.shake - dt * 18);
+    for (const f of state.fx) {
+      const age = f.life - f.ttl;
+      if (f.kind === 'rubble' && age < 0.06) this.shake = Math.max(this.shake, 4);
+      if (f.kind === 'spell' && f.spell === 'blast' && age >= 0.25 && age < 0.31) this.shake = Math.max(this.shake, 5);
+      if (f.kind === 'hit' && f.heavy && f.power === 'strong' && age < 0.06) this.shake = Math.max(this.shake, 1.5);
+    }
   }
 
   draw(state: MatchState, alpha: number, overlay: Overlay) {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     if (!this.bg) this.bg = this.bakeBackground();
+    this.updateShake(state, performance.now());
+    const sx = this.shake ? (Math.random() - 0.5) * this.shake * 2 : 0;
+    const sy = this.shake ? (Math.random() - 0.5) * this.shake * 2 : 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.bg, 0, 0);
-    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.fillStyle = '#1F1612';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.bg, Math.round(sx * RES), Math.round(sy * RES));
+    ctx.setTransform(RES, 0, 0, RES, sx * RES, sy * RES);
 
     this.drawPlots(state, overlay);
     this.drawCastleBars(state);
@@ -147,7 +135,7 @@ export class SiegeRenderer {
       else this.drawUnit(state, t, alpha);
     }
 
-    for (const f of state.fx) this.drawFx(f);
+    for (const f of state.fx) this.drawFx(state, f);
     this.drawOverlay(state, overlay);
     this.drawLightsOn(state);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -351,20 +339,31 @@ export class SiegeRenderer {
     const ctx = this.ctx;
     const team = b.team;
     const side = SIDES[team];
-    const ch = side.buildings[b.kind].character;
+    const ch = this.character(team, b.kind);
     const half = BUILDING_SIZE / 2;
     const flash = state.time - b.hurtAt < 0.08;
+    const toward = team === 0 ? 0 : Math.PI;
 
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
-    ctx.ellipse(b.x, b.y + half - 1, half, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x, b.y + half - 1, half, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (b.kind === 'tower') {
-      const flip = team === 1;
-      this.blit(this.sprite(ch, 0, flip, flash), b.x, b.y + half, 1.5);
+      // The Humming Top spins; the trap snaps up when it fires.
+      const spin = team === 0 ? Math.floor(state.time * 10) % 8 : dirOf(toward);
+      const snap = team === 1 ? ease((state.time - b.attackAt) / 0.2) * 3 : 0;
+      this.model(modelSprite(ch, team, spin), b.x, b.y + half - 2 - snap, { white: flash, scale: 0.8 });
+      if (team === 0 && state.time - b.attackAt < 0.3) {
+        const t = (state.time - b.attackAt) / 0.3;
+        ctx.strokeStyle = `rgba(159, 216, 255, ${0.7 * (1 - t)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y + half - 4, 10 + t * 26, (10 + t * 26) * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else {
-      // A toy crate or a mouse mound, with the unit it sends painted on the front.
+      // A toy crate or a mouse mound, with the unit it sends standing in front.
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = INK;
       if (team === 0) {
@@ -383,11 +382,10 @@ export class SiegeRenderer {
         ctx.stroke();
         ctx.fillStyle = '#120D10';
         ctx.beginPath();
-        ctx.ellipse(b.x - 7, b.y + half - 4, 5, 6, 0, Math.PI, 0);
+        ctx.ellipse(b.x + 6, b.y + half - 4, 5, 6, 0, Math.PI, 0);
         ctx.fill();
       }
-      const flip = team === 1;
-      this.blit(this.sprite(ch, 0, flip), b.x + (team === 0 ? 0 : 4), b.y + half - 2, 0.8);
+      this.model(modelSprite(ch, team, dirOf(toward)), b.x + (team === 0 ? -2 : -4), b.y + half - 1, { scale: 0.45 });
       // Next unit: a thin bar under the building.
       const train = BUILDING_STATS[b.kind].trainTime ?? 1;
       const pct = 1 - Math.max(0, b.trainLeft) / train;
@@ -396,7 +394,6 @@ export class SiegeRenderer {
       ctx.fillStyle = side.colour;
       ctx.fillRect(b.x - half + 3, b.y + half + 2, (BUILDING_SIZE - 6) * pct, 2);
     }
-    // Level pips
     for (let i = 1; i < b.level; i++) {
       ctx.fillStyle = '#F2D06B';
       ctx.fillRect(b.x + half - 6 - (i - 1) * 5, b.y - half + 1, 4, 4);
@@ -409,32 +406,46 @@ export class SiegeRenderer {
 
   private drawUnit(state: MatchState, u: Unit, alpha: number) {
     const ctx = this.ctx;
-    const x = u.px + (u.x - u.px) * alpha;
-    const y = u.py + (u.y - u.py) * alpha;
+    let x = u.px + (u.x - u.px) * alpha;
+    let y = u.py + (u.y - u.py) * alpha;
     const side = SIDES[u.team];
-    const ch = side.buildings[u.kind].character;
-    const scale = UNIT_SCALE[u.kind];
+    const ch = this.character(u.team, u.kind);
+    // Melee and heavy units lunge into their hit; ranged units rock back as they spit.
+    const since = state.time - u.attackAt;
+    if (since < 0.25) {
+      const push = u.kind === 'ranged' ? -2 * ease(since / 0.15) : (u.kind === 'heavy' ? 7 : 5) * ease(since / 0.22);
+      x += Math.cos(u.angle) * push;
+      y += Math.sin(u.angle) * push * 0.6;
+    }
     const step = u.moving ? Math.floor(state.time * 6 + u.id) % 2 : 0;
-    const frame = ch.frames.length > 1 ? step : 0;
-    const bob = ch.frames.length === 1 && step ? 1 : 0;
+    const isMouse = u.team === 1;
+    const frame = (isMouse ? step : 0) as 0 | 1;
+    const bob = !isMouse && step ? 1 : 0;
     const flash = state.time - u.hurtAt < 0.08;
-    const feet = y + u.radius * 0.6;
+    const feet = y + u.radius * 0.45;
 
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
-    ctx.ellipse(x, feet, u.radius, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, feet, u.radius * 0.95, u.radius * 0.38, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const s = this.sprite(ch, frame, u.facing < 0, flash);
-    this.blit(s, x, feet - bob, scale);
+    const s = modelSprite(ch, u.team, dirOf(u.angle), frame);
+    this.model(s, x, feet - bob, { white: flash });
 
     if (u.rushUntil > state.time) {
-      ctx.fillStyle = '#FDE047';
-      const back = -u.facing * (u.radius + 3);
-      for (let i = 0; i < 3; i++) ctx.fillRect(x + back - (u.facing > 0 ? 4 : 0), feet - 4 - i * 4, 4, 1);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
+      ctx.lineWidth = 1;
+      const bx = -Math.cos(u.angle);
+      for (let i = 0; i < 3; i++) {
+        const ox = x + bx * (u.radius + 2 + ((state.time * 40 + i * 5) % 8));
+        ctx.beginPath();
+        ctx.moveTo(ox, feet - 4 - i * 4);
+        ctx.lineTo(ox + bx * 5, feet - 4 - i * 4);
+        ctx.stroke();
+      }
     }
-    const top = feet - s.h * scale - 3;
-    if (u.hp < u.maxHp) this.hpBar(x, top, 14, u.hp / u.maxHp, side.colour);
+    const top = feet - s.height / RES - 4;
+    if (u.hp < u.maxHp) this.hpBar(x, top, 18, u.hp / u.maxHp, side.colour);
     for (let i = 1; i < u.level; i++) {
       ctx.fillStyle = '#F2D06B';
       ctx.fillRect(x - 4 + (i - 1) * 5, top - 4, 3, 2);
@@ -465,55 +476,219 @@ export class SiegeRenderer {
 
   // --- Effects and overlays ------------------------------------------------------------
 
-  private drawFx(f: Fx) {
+  private burst(x: number, y: number, power: HitPower, t: number, scale = 1) {
+    const ctx = this.ctx;
+    const b = BURST[power];
+    const k = 1 - t;
+    if (b.rays) {
+      ctx.strokeStyle = b.colour;
+      ctx.globalAlpha = k;
+      ctx.lineWidth = power === 'strong' ? 2 : 1.5;
+      for (let i = 0; i < b.rays; i++) {
+        const a = (i / b.rays) * Math.PI * 2 + 0.3;
+        const r0 = 2 + t * 4 * scale;
+        const r1 = r0 + b.len * scale * (0.6 + 0.4 * k);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+        ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = b.core;
+    ctx.globalAlpha = k;
+    ctx.beginPath();
+    ctx.arc(x, y, (power === 'strong' ? 4 : power === 'normal' ? 3 : 2.5) * scale * (0.6 + 0.6 * k), 0, Math.PI * 2);
+    ctx.fill();
+    if (power === 'weak') {
+      ctx.fillStyle = b.colour;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(x + (i - 1) * 4, y - t * 6 - i, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private drawFx(state: MatchState, f: Fx) {
     const ctx = this.ctx;
     const t = 1 - f.ttl / f.life;
     switch (f.kind) {
       case 'shot': {
-        const x = f.x + (f.x2 - f.x) * t;
-        const y = f.y + (f.y2 - f.y) * t - Math.sin(t * Math.PI) * 6;
-        ctx.fillStyle = INK;
-        ctx.fillRect(x - 2, y - 2, 4, 4);
-        ctx.fillStyle = SHOT_COLOUR[f.team];
-        ctx.fillRect(x - 1, y - 1, 2, 2);
-        break;
-      }
-      case 'swing': {
-        ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - t)})`;
-        ctx.fillRect(f.x - 3, f.y - 1, 6, 2);
-        ctx.fillRect(f.x - 1, f.y - 3, 2, 6);
-        break;
-      }
-      case 'death': {
-        ctx.strokeStyle = `rgba(230,220,210,${0.6 * (1 - t)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, 4 + t * 10, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      }
-      case 'rubble': {
-        ctx.fillStyle = `rgba(160,120,80,${1 - t})`;
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          ctx.fillRect(f.x + Math.cos(a) * t * 22, f.y + Math.sin(a) * t * 14, 4, 4);
+        if (f.style === 'tower') {
+          // A crackling bolt from the tower to its target.
+          if (t > 0.7) break;
+          ctx.strokeStyle = BOLT_COLOUR[f.team];
+          ctx.globalAlpha = 1 - t;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(f.x, f.y);
+          for (let i = 1; i < 5; i++) {
+            const k = i / 5;
+            ctx.lineTo(f.x + (f.x2 - f.x) * k + (Math.random() - 0.5) * 8, f.y + (f.y2 - f.y) * k + (Math.random() - 0.5) * 8);
+          }
+          ctx.lineTo(f.x2, f.y2 - 6);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          this.burst(f.x2, f.y2 - 6, f.power, t);
+          break;
+        }
+        // A thrown or spat projectile on an arc, with a short trail; it bursts on arrival.
+        const fly = Math.min(1, t / 0.8);
+        const arc = f.style === 'castle' ? 26 : 12;
+        const [c, l] = f.style === 'castle' ? ['#5FB0E8', '#C4E3FA'] : SHOT_COLOUR[f.team];
+        const r = f.style === 'castle' ? 4 : 2.6;
+        const pos = (k: number) => ({
+          x: f.x + (f.x2 - f.x) * k,
+          y: f.y + (f.y2 - 6 - f.y) * k - Math.sin(k * Math.PI) * arc,
+        });
+        if (fly < 1) {
+          for (let i = 3; i >= 1; i--) {
+            const p = pos(Math.max(0, fly - i * 0.06));
+            ctx.fillStyle = c;
+            ctx.globalAlpha = 0.18 * (4 - i);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * (1 - i * 0.18), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          const p = pos(fly);
+          ctx.fillStyle = INK;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = l;
+          ctx.fillRect(p.x - r * 0.5, p.y - r * 0.6, Math.max(1, r * 0.6), Math.max(1, r * 0.6));
+        } else {
+          this.burst(f.x2, f.y2 - 6, f.power, (t - 0.8) / 0.2, f.style === 'castle' ? 1.3 : 1);
         }
         break;
       }
-      case 'spell': {
-        ctx.strokeStyle = SPELL_COLOUR[f.spell];
-        ctx.globalAlpha = 1 - t;
-        ctx.lineWidth = 3;
+      case 'hit': {
+        if (f.heavy) {
+          ctx.strokeStyle = `rgba(200, 170, 130, ${0.5 * (1 - t)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y + 10, 6 + t * 18, (6 + t * 18) * 0.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        this.burst(f.x, f.y, f.power, t, f.heavy ? 1.35 : 1);
+        break;
+      }
+      case 'death': {
+        // The unit topples over and fades; a puff of dust where it lands.
+        const ch = this.character(f.team, f.unit);
+        const s = modelSprite(ch, f.team, dirOf(f.angle));
+        const fall = Math.min(1, t * 2.2);
+        const away = Math.cos(f.angle) >= 0 ? -1 : 1;
+        this.model(s, f.x, f.y + 5, { tilt: away * fall * fall * (Math.PI / 2) * 0.9, alpha: Math.max(0, 1 - Math.max(0, t - 0.35) / 0.65) });
+        if (t > 0.3) {
+          const k = (t - 0.3) / 0.7;
+          ctx.fillStyle = `rgba(214, 200, 180, ${0.45 * (1 - k)})`;
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.arc(f.x + away * 8 + (i - 1.5) * 5, f.y + 4 - k * 6 - (i % 2) * 2, 3 + k * 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        break;
+      }
+      case 'rubble': {
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + i;
+          const d = t * (18 + (i % 3) * 8);
+          const h = Math.sin(Math.min(1, t * 1.4) * Math.PI) * (10 + (i % 4) * 4);
+          ctx.fillStyle = i % 2 ? `rgba(160,120,80,${1 - t})` : `rgba(110,80,55,${1 - t})`;
+          ctx.fillRect(f.x + Math.cos(a) * d - 2, f.y + Math.sin(a) * d * 0.5 - h - 2, 4, 4);
+        }
+        ctx.fillStyle = `rgba(214, 200, 180, ${0.4 * (1 - t)})`;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius * (0.4 + 0.6 * t), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = SPELL_COLOUR[f.spell];
-        ctx.globalAlpha = 0.18 * (1 - t);
+        ctx.ellipse(f.x, f.y + 8, 12 + t * 20, (12 + t * 20) * 0.45, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = 1;
+        break;
+      }
+      case 'spell': {
+        const colour = SPELL_COLOUR[f.spell];
+        if (f.spell === 'blast') {
+          if (t < 0.28) {
+            // A big marble drops from above, its shadow growing under it.
+            const k = t / 0.28;
+            ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.25 * k})`;
+            ctx.beginPath();
+            ctx.ellipse(f.x, f.y, 4 + 6 * k, (4 + 6 * k) * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+            const y = f.y - (1 - k) * (1 - k) * 160 - 8;
+            ctx.fillStyle = INK;
+            ctx.beginPath();
+            ctx.arc(f.x, y, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = f.team === 0 ? '#5FB0E8' : '#E8C48A';
+            ctx.beginPath();
+            ctx.arc(f.x, y, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.beginPath();
+            ctx.arc(f.x - 3, y - 3, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const k = (t - 0.28) / 0.72;
+            ctx.fillStyle = colour;
+            ctx.globalAlpha = 0.35 * (1 - k);
+            ctx.beginPath();
+            ctx.ellipse(f.x, f.y, f.radius * (0.3 + 0.7 * k), f.radius * (0.3 + 0.7 * k) * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = '#FFF4C2';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            this.burst(f.x, f.y - 4, 'strong', k, 2.2);
+          }
+        } else if (f.spell === 'heal') {
+          ctx.fillStyle = colour;
+          ctx.globalAlpha = 0.22 * (1 - t);
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y, f.radius, f.radius * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1 - t;
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            const px = f.x + Math.cos(a) * f.radius * 0.6;
+            const py = f.y + Math.sin(a) * f.radius * 0.33 - t * 24 - (i % 3) * 4;
+            ctx.fillRect(px - 1, py - 4, 2, 8);
+            ctx.fillRect(px - 4, py - 1, 8, 2);
+          }
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.strokeStyle = colour;
+          ctx.globalAlpha = 1 - t;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = -t * 40;
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y, f.radius * (0.6 + 0.4 * t), f.radius * (0.6 + 0.4 * t) * 0.55, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + t * 2;
+            const r = f.radius * (0.2 + 0.6 * t);
+            const px = f.x + Math.cos(a) * r;
+            const py = f.y + Math.sin(a) * r * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + Math.cos(a) * 8, py + Math.sin(a) * 4.4);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
         break;
       }
     }
+    void state;
   }
 
   private drawOverlay(state: MatchState, overlay: Overlay) {
@@ -532,11 +707,11 @@ export class SiegeRenderer {
     }
     if (overlay.build && overlay.hoverCell >= 0) {
       const team = TEAM_OF[overlay.human];
-      const ch = SIDES[team].buildings[overlay.build].character;
+      const ch = this.character(team, overlay.build);
       const o = plotOrigin(overlay.human);
       const cx = o.x + (overlay.hoverCell % PLOT_COLS) * PLOT_CELL + PLOT_CELL / 2;
       const cy = o.y + Math.floor(overlay.hoverCell / PLOT_COLS) * PLOT_CELL + PLOT_CELL / 2;
-      this.blit(this.sprite(ch, 0, team === 1), cx, cy + BUILDING_SIZE / 2, overlay.build === 'tower' ? 1.5 : 1, 0.55);
+      this.model(modelSprite(ch, team, dirOf(team === 0 ? 0 : Math.PI)), cx, cy + BUILDING_SIZE / 2 - 2, { alpha: 0.55, scale: overlay.build === 'tower' ? 0.8 : 0.45 });
     }
     void state;
   }

@@ -53,9 +53,9 @@ export interface UnitStats {
 }
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 32, radius: 8, attack: 'blade', armour: 'guarded' },
-  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 28, radius: 7, attack: 'shot', armour: 'light' },
-  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 20, radius: 11, attack: 'crush', armour: 'plated' },
+  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 32, radius: 14, attack: 'blade', armour: 'guarded' },
+  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 28, radius: 13, attack: 'shot', armour: 'light' },
+  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 20, radius: 19, attack: 'crush', armour: 'plated' },
 };
 
 export interface BuildingStats {

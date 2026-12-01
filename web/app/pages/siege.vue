@@ -12,7 +12,7 @@ import {
   type Difficulty,
   type UnitKind,
 } from '~/games/siege/rules';
-import { characterIconUrl } from '~/games/siege/renderer';
+import { modelIconUrl, warmUp } from '~/games/siege/models';
 import { ARMOUR_NAMES, ATTACK_NAMES, GAME_TITLE, ROLES, SIDES, SPELL_TEXT, TAGLINE } from '~/games/siege/theme';
 
 useHead({ title: `${GAME_TITLE} — a toy-house game` });
@@ -49,7 +49,7 @@ const cards = BUILDING_LIST.map((kind, i) => {
     key: String(i + 1),
     name: b.name,
     sends: b.sends,
-    icon: characterIconUrl(b.character),
+    icon: modelIconUrl(b.character, team),
     cost: BUILDING_STATS[kind].cost,
     role: ROLES[kind],
     types: unit
@@ -107,7 +107,15 @@ function onKey(ev: KeyboardEvent) {
   if (screen.value === 'play') match.keyDown(ev);
 }
 
-onMounted(() => window.addEventListener('keydown', onKey));
+onMounted(() => {
+  window.addEventListener('keydown', onKey);
+  // Bake every unit's 3D model in all facings while the start screen is up.
+  void warmUp(
+    ([0, 1] as const).flatMap((t) =>
+      BUILDING_LIST.map((kind) => ({ ch: SIDES[t].buildings[kind].character, team: t, frames: (t === 1 && kind !== 'tower' ? [0, 1] : [0]) as (0 | 1)[] }))
+    )
+  );
+});
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 

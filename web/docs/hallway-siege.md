@@ -120,7 +120,7 @@ These are BrickMaze TD's choices:
 - TypeScript 6.x
 - no backend
 
-Unlike BrickMaze TD's Lights Out, it uses no voxel 3D. Its pixel-grid sprites are baked once with Scale2x, as in BrickMaze TD.
+The toys and mice are drawn from the same 3D voxel models as BrickMaze TD's Lights Out (`app/lore/house.ts` holds them, `models.ts` bakes them). Each model is baked once per team, facing (8 directions) and walk frame, so a busy board with 40 units draws in about half a millisecond per frame.
 
 | Path | What lives there |
 | --- | --- |
@@ -128,7 +128,8 @@ Unlike BrickMaze TD's Lights Out, it uses no voxel 3D. Its pixel-grid sprites ar
 | `app/games/siege/simulation.ts` | The match: `createMatch`, `sendCommand`, `step`. No DOM |
 | `app/games/siege/ai.ts` | The computer player, which acts through the same commands |
 | `app/games/siege/theme.ts` | Names and characters per side. Swap the look here |
-| `app/games/siege/renderer.ts` | Canvas renderer: background baked once, sprites baked once |
+| `app/games/siege/renderer.ts` | Canvas renderer: background baked once, units drawn from baked models, hit effects |
+| `app/games/siege/models.ts` | Bakes the 3D models into sprites, warmed up on the start screen |
 | `app/lore/house.ts` | The toys and mice as plain data, shared between the games |
 | `app/composables/useSiegeMatch.ts` | Frame loop, input, sounds, the numbers the UI shows |
 | `app/pages/siege.vue` | Start screen, match and end screen |
@@ -157,3 +158,16 @@ Hiren's words: "overloaded", "mice too stronk", "pace is also too high", "towers
 - **The mice play their difficulty.** Easy mice never cast. Normal mice cast less, only on big crowds, and miss more. Normal mice also earn 88% instead of 100%.
 - **Tried and dropped:** a lower unit limit (25). It made both teams stall in the middle until lights on, because neither side could ever break through. The limit stays at 40.
 - **To make up for the slower pace:** castles have 3000 health instead of 4000, and kills pay a bit more, so a team that wins fights can still push.
+
+## Look and combat after the first play (2 Dec)
+
+Hiren's words: "too 2d", "maybe too small", "the attacks/combat didnt look all that special". He chose 3D models for the units, with the board still seen from straight above.
+
+- **3D models:** the Clockwork Corporal, Longneck, Tipper Truck, Humming Top, Scamp and rat come from Lights Out. The Spitballer (a Scamp with a straw) and the Sprung Trap are new. The rat is the rat boss without its crown.
+- **Bigger:** units are about twice the size they were, and their bodies are wider to match.
+- **Hits show the counter.** A counter hit lands as a big warm burst. A plain hit is a small white star, and a poor match is a grey puff.
+- **Attack movement:** melee and heavy units lunge into their hit, and heavy hits kick up dust. Ranged units rock back as they spit cherry stones or paper wads, which fly on an arc with a short trail.
+- **Defeated units** tip over and fade, with a puff of dust.
+- **Towers:** the Humming Top spins and sends out a ring and a crackling bolt. The Sprung Trap jumps when it snaps.
+- **Spells:** Marble Drop is a big marble falling from above, then a shockwave. Patch-Up sends rising plus signs, and Full Wind-Up spins speed dashes.
+- **Shake:** a falling building, a landing marble and heavy counter hits shake the board a little.

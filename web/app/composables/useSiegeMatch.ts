@@ -169,7 +169,13 @@ export function useSiegeMatch() {
       }
     }
     refreshHover();
+    const t0 = performance.now();
     renderer.draw(state, state.winner === null ? acc / TICK : 1, overlay);
+    if (import.meta.dev) {
+      // Development only: average draw time in ms, read it in the console as __siegeDrawMs.
+      const w = window as unknown as { __siegeDrawMs?: number };
+      w.__siegeDrawMs = (w.__siegeDrawMs ?? 0) * 0.95 + (performance.now() - t0) * 0.05;
+    }
   }
 
   function attach(canvas: HTMLCanvasElement) {

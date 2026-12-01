@@ -65,8 +65,12 @@ export interface Unit extends Entity {
   facing: 1 | -1;
   /** True while walking, for the walk animation. */
   moving: boolean;
-  /** Seconds since the last hit taken, for the flash. */
+  /** Time of the last hit taken, for the flash. */
   hurtAt: number;
+  /** Time of its last attack, for the lunge or recoil. */
+  attackAt: number;
+  /** Angle it last faced (0 = right, π/2 = down the screen), for the 3D models. */
+  angle: number;
 }
 
 export interface Building extends Entity {
@@ -78,6 +82,7 @@ export interface Building extends Entity {
   trainLeft: number;
   cooldownLeft: number;
   hurtAt: number;
+  attackAt: number;
 }
 
 export interface Castle extends Entity {
@@ -103,9 +108,16 @@ export interface PlayerState {
   kills: number;
 }
 
+/** How hard a hit landed against the target's armour: a counter, plain, or a poor match. */
+export type HitPower = 'strong' | 'normal' | 'weak';
+/** What flies: a unit's shot, a tower's or castle's bolt. */
+export type ShotStyle = 'unit' | 'tower' | 'castle';
+
 export type Fx =
-  | { kind: 'shot'; x: number; y: number; x2: number; y2: number; team: TeamId; ttl: number; life: number }
-  | { kind: 'swing' | 'death' | 'rubble'; x: number; y: number; team: TeamId; ttl: number; life: number }
+  | { kind: 'shot'; style: ShotStyle; power: HitPower; x: number; y: number; x2: number; y2: number; team: TeamId; ttl: number; life: number }
+  | { kind: 'hit'; power: HitPower; heavy: boolean; x: number; y: number; team: TeamId; ttl: number; life: number }
+  | { kind: 'death'; unit: UnitKind; angle: number; x: number; y: number; team: TeamId; ttl: number; life: number }
+  | { kind: 'rubble'; x: number; y: number; team: TeamId; ttl: number; life: number }
   | { kind: 'spell'; spell: SpellKind; x: number; y: number; radius: number; team: TeamId; ttl: number; life: number };
 
 export type Command =
@@ -265,6 +277,7 @@ function applyCommand(state: MatchState, cmd: Command) {
       trainLeft: (stats.trainTime ?? 0) * 0.5,
       cooldownLeft: 0,
       hurtAt: -9,
+      attackAt: -9,
     });
     state.events.push({ kind: 'built', player: cmd.player, building: cmd.building });
     return;
@@ -306,7 +319,7 @@ function applyCommand(state: MatchState, cmd: Command) {
   } else {
     for (const u of state.units) if (u.team === p.team && inside(u)) u.rushUntil = state.time + (s.duration ?? 0);
   }
-  state.fx.push({ kind: 'spell', spell: cmd.spell, x: cmd.x, y: cmd.y, radius: s.radius, team: p.team, ttl: 0.6, life: 0.6 });
+  state.fx.push({ kind: 'spell', spell: cmd.spell, x: cmd.x, y: cmd.y, radius: s.radius, team: p.team, ttl: 0.9, life: 0.9 });
   state.events.push({ kind: 'spell', player: p.id, spell: cmd.spell });
 }
 
@@ -327,10 +340,12 @@ function hurt(state: MatchState, target: Entity, amount: number, by: PlayerId | 
   if ((target as Castle).type === 'castle') state.events.push({ kind: 'castleHit', team: target.team });
 }
 
-function strike(state: MatchState, target: Entity, base: number, attack: AttackType, by: PlayerId | -1) {
-  let amount = base * DAMAGE_TABLE[attack][target.armour];
+function strike(state: MatchState, target: Entity, base: number, attack: AttackType, by: PlayerId | -1): HitPower {
+  const mult = DAMAGE_TABLE[attack][target.armour];
+  let amount = base * mult;
   if ((target as Castle).type === 'castle' && state.time >= SUDDEN_DEATH_AT) amount *= 2;
   hurt(state, target, amount, by);
+  return mult > 1 ? 'strong' : mult < 1 ? 'weak' : 'normal';
 }
 
 function gap(a: Entity, b: Entity): number {
@@ -388,6 +403,8 @@ export function addUnit(state: MatchState, kind: UnitKind, owner: PlayerId, x: n
     facing: team === 0 ? 1 : -1,
     moving: true,
     hurtAt: -9,
+    attackAt: -9,
+    angle: team === 0 ? 0 : Math.PI,
   };
   state.units.push(unit);
   return unit;
@@ -422,8 +439,9 @@ function stepBuildings(state: MatchState) {
         const t = findTarget(state, b, stats.tower.range, true);
         if (t) {
           b.cooldownLeft = stats.tower.cooldown;
-          strike(state, t, stats.tower.damage * levelMult(b.level), stats.tower.attack, b.owner);
-          state.fx.push({ kind: 'shot', x: b.x, y: b.y - 8, x2: t.x, y2: t.y, team: b.team, ttl: 0.18, life: 0.18 });
+          b.attackAt = state.time;
+          const power = strike(state, t, stats.tower.damage * levelMult(b.level), stats.tower.attack, b.owner);
+          state.fx.push({ kind: 'shot', style: 'tower', power, x: b.x, y: b.y - 14, x2: t.x, y2: t.y, team: b.team, ttl: 0.16, life: 0.16 });
         }
       }
     }
@@ -437,8 +455,8 @@ function stepCastles(state: MatchState) {
     const t = findTarget(state, c, CASTLE.range, true);
     if (!t) continue;
     c.cooldownLeft = CASTLE.cooldown;
-    strike(state, t, CASTLE.damage, CASTLE.attack, -1);
-    state.fx.push({ kind: 'shot', x: c.x, y: c.y - 20, x2: t.x, y2: t.y, team: c.team, ttl: 0.18, life: 0.18 });
+    const power = strike(state, t, CASTLE.damage, CASTLE.attack, -1);
+    state.fx.push({ kind: 'shot', style: 'castle', power, x: c.x, y: c.y - 30, x2: t.x, y2: t.y, team: c.team, ttl: 0.3, life: 0.3 });
   }
 }
 
@@ -463,13 +481,19 @@ function stepUnits(state: MatchState) {
     if (d <= s.range) {
       u.moving = false;
       u.facing = t.x >= u.x ? 1 : -1;
+      u.angle = Math.atan2(t.y - u.y, t.x - u.x);
       if (u.cooldownLeft <= 0) {
         u.cooldownLeft = s.cooldown;
-        strike(state, t, s.damage * levelMult(u.level), s.attack, u.owner);
+        u.attackAt = state.time;
+        const power = strike(state, t, s.damage * levelMult(u.level), s.attack, u.owner);
         if (s.range > 20) {
-          state.fx.push({ kind: 'shot', x: u.x, y: u.y - 4, x2: t.x, y2: t.y, team: u.team, ttl: 0.22, life: 0.22 });
+          state.fx.push({ kind: 'shot', style: 'unit', power, x: u.x, y: u.y - 10, x2: t.x, y2: t.y, team: u.team, ttl: 0.3, life: 0.3 });
         } else {
-          state.fx.push({ kind: 'swing', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, team: u.team, ttl: 0.15, life: 0.15 });
+          // The hit lands on the near edge of the target.
+          const d = Math.hypot(t.x - u.x, t.y - u.y) || 1;
+          const hx = t.x - ((t.x - u.x) / d) * t.radius * 0.6;
+          const hy = t.y - ((t.y - u.y) / d) * t.radius * 0.6;
+          state.fx.push({ kind: 'hit', power, heavy: u.kind === 'heavy', x: hx, y: hy - 6, team: u.team, ttl: 0.3, life: 0.3 });
         }
       }
     } else {
@@ -479,6 +503,7 @@ function stepUnits(state: MatchState) {
       u.y += ((t.y - u.y) / dist) * stepLen;
       u.moving = true;
       if (Math.abs(t.x - u.x) > 2) u.facing = t.x >= u.x ? 1 : -1;
+      u.angle = Math.atan2(t.y - u.y, t.x - u.x);
     }
   }
   // Push overlapping units apart so they spread into a line instead of one stack.
@@ -507,7 +532,7 @@ function stepUnits(state: MatchState) {
 function removeDead(state: MatchState) {
   if (state.units.some((u) => u.hp <= 0)) {
     for (const u of state.units) {
-      if (u.hp <= 0) state.fx.push({ kind: 'death', x: u.x, y: u.y, team: u.team, ttl: 0.5, life: 0.5 });
+      if (u.hp <= 0) state.fx.push({ kind: 'death', unit: u.kind, angle: u.angle, x: u.x, y: u.y, team: u.team, ttl: 0.7, life: 0.7 });
     }
     state.units = state.units.filter((u) => u.hp > 0);
   }
