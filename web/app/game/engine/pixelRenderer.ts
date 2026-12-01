@@ -806,7 +806,217 @@ function creepWalksLeft(creep: Creep): boolean {
   return creepFacesLeft.get(creep) ?? false;
 }
 
-function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep) {
+// ---------------------------------------------------------------------------
+// Hit feedback
+//
+// The renderer watches every creep from frame to frame and reacts by itself, so the
+// simulation needs no extra events: a creep whose health drops flashes white, one that
+// vanishes away from the exit flips over in a puff of dust, one that vanishes at the exit
+// (a leak) shakes the board, and so does a boss arriving or falling. Everything here is
+// drawn from sprites already baked; a hit costs one extra drawImage for a few frames.
+// ---------------------------------------------------------------------------
+
+/** Where and how a creep's sprite was last drawn, kept so it can be redrawn as it dies. */
+interface CreepBlit {
+  sprite: HTMLCanvasElement;
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  /** Voxel sprites are blitted unscaled; pixel sprites are scaled to w x h. */
+  native: boolean;
+  flip: boolean;
+  /** Ground point the creep stands (or casts its shadow) on. */
+  gx: number;
+  gy: number;
+  lift: number;
+  /** +1 or -1: which way it falls over, backwards from where it was heading. */
+  tip: number;
+}
+
+interface CreepTrack {
+  hp: number;
+  hitAt: number;
+  seen: number;
+  atExit: boolean;
+  boss: boolean;
+  blit: CreepBlit | null;
+}
+
+const creepTracks = new Map<string, CreepTrack>();
+const corpses: { blit: CreepBlit; born: number; boss: boolean }[] = [];
+const MAX_CORPSES = 48;
+const FLASH_SEC = 0.09;
+/** How long a crit number takes to settle from its pop back to normal size. */
+const CRIT_POP_SEC = 0.14;
+/** A creep under steady fire flashes at most this often, so it never stays white. */
+const FLASH_GAP_SEC = 0.15;
+
+let fxFrame = 0;
+let fxLastNow = 0;
+let fxDt = 1 / 60;
+let fxLastPhase: GamePhase | null = null;
+
+let shakeStart = -1;
+let shakeDur = 0;
+let shakeAmp = 0;
+let reducedMotion: boolean | null = null;
+
+function startShake(amp: number, dur: number, nowSec: number) {
+  if (reducedMotion === null) {
+    reducedMotion =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  if (reducedMotion) return;
+  const left = shakeAmp * Math.max(0, 1 - (nowSec - shakeStart) / (shakeDur || 1));
+  if (amp < left) return;
+  shakeStart = nowSec;
+  shakeDur = dur;
+  shakeAmp = amp;
+}
+
+/** Current board shake offset in whole pixels, decaying to nothing. */
+function shakeOffset(nowSec: number): [number, number] {
+  const t = shakeDur > 0 ? (nowSec - shakeStart) / shakeDur : 1;
+  if (t < 0 || t >= 1) return [0, 0];
+  const a = shakeAmp * (1 - t);
+  return [Math.round(Math.sin(nowSec * 95) * a), Math.round(Math.cos(nowSec * 71) * a)];
+}
+
+/** A white silhouette of a sprite, made once per sprite, for the hit flash. */
+const whiteSprites = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+function whiteOf(sprite: HTMLCanvasElement): HTMLCanvasElement {
+  let white = whiteSprites.get(sprite);
+  if (!white) {
+    white = document.createElement('canvas');
+    white.width = sprite.width;
+    white.height = sprite.height;
+    const wctx = white.getContext('2d');
+    if (wctx) {
+      wctx.drawImage(sprite, 0, 0);
+      wctx.globalCompositeOperation = 'source-in';
+      wctx.fillStyle = '#FFFFFF';
+      wctx.fillRect(0, 0, white.width, white.height);
+    }
+    whiteSprites.set(sprite, white);
+  }
+  return white;
+}
+
+function blitCreep(ctx: CanvasRenderingContext2D, b: CreepBlit, sprite: HTMLCanvasElement) {
+  if (b.native) {
+    ctx.drawImage(sprite, b.left, b.top);
+  } else if (b.flip) {
+    ctx.save();
+    ctx.translate(b.left + b.w, b.top);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sprite, 0, 0, b.w, b.h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(sprite, b.left, b.top, b.w, b.h);
+  }
+}
+
+/** Notes this frame's health and place of a creep; returns its track for the flash. */
+function trackCreep(creep: Creep, nowSec: number): CreepTrack {
+  let track = creepTracks.get(creep.id);
+  if (!track) {
+    track = { hp: creep.hp, hitAt: -1, seen: fxFrame, atExit: false, boss: creep.trait === 'boss', blit: null };
+    creepTracks.set(creep.id, track);
+    if (track.boss) startShake(2, 0.3, nowSec);
+  } else {
+    // Poison and burn tick every frame; only a drop clearly larger than that is a hit.
+    const dot = (creep.poisonTimer > 0 ? creep.poisonDps : 0) + (creep.burnTimer > 0 ? creep.burnDps : 0);
+    if (track.hp - creep.hp > dot * fxDt * 6 + 0.01 && nowSec - track.hitAt > FLASH_GAP_SEC) {
+      track.hitAt = nowSec;
+    }
+    track.hp = creep.hp;
+    track.seen = fxFrame;
+  }
+  const end = creep.path[creep.path.length - 1];
+  track.atExit =
+    !!end &&
+    creep.pathIndex >= creep.path.length - 1 &&
+    Math.hypot(end.x * TILE_SIZE + TILE_SIZE / 2 - creep.x, end.y * TILE_SIZE + TILE_SIZE / 2 - creep.y) < TILE_SIZE;
+  return track;
+}
+
+/**
+ * After the creeps are drawn: every creep that was here last frame and is gone now either
+ * leaked (it was at the exit) or died. Skipped when the match was reset or the tab slept.
+ */
+function settleCreepFx(frame: RenderFrameInput, jumped: boolean) {
+  let gone = 0;
+  for (const track of creepTracks.values()) if (track.seen !== fxFrame) gone++;
+  if (gone > 0) {
+    const waveJustEnded = frame.phase !== 'COMBAT' && fxLastPhase === 'COMBAT' && gone <= 6;
+    const live = !jumped && (frame.phase === 'COMBAT' || waveJustEnded);
+    for (const [id, track] of creepTracks) {
+      if (track.seen === fxFrame) continue;
+      creepTracks.delete(id);
+      if (!live) continue;
+      if (track.atExit) {
+        startShake(3, 0.3, frame.nowSec);
+        continue;
+      }
+      if (track.boss) startShake(4, 0.45, frame.nowSec);
+      if (track.blit && !renderQuality.low && corpses.length < MAX_CORPSES) {
+        corpses.push({ blit: track.blit, born: frame.nowSec, boss: track.boss });
+      }
+    }
+  }
+  fxLastPhase = frame.phase;
+}
+
+/** Dying creeps: a white flash, then they flip over (or drop out of the air) and fade. */
+function drawCorpses(ctx: CanvasRenderingContext2D, nowSec: number) {
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i]!;
+    const life = c.boss ? 0.6 : 0.4;
+    const t = (nowSec - c.born) / life;
+    if (t < 0 || t >= 1) {
+      corpses.splice(i, 1);
+      continue;
+    }
+    const b = c.blit;
+    const fall = Math.min(1, t / 0.45);
+    ctx.save();
+    ctx.globalAlpha = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55;
+    if (spriteAtlas.creepsFaceSideways()) {
+      // Side-view creeps hop and flip onto their back, turning about the body's middle.
+      const cy = b.gy - b.h * 0.4;
+      ctx.translate(b.gx, cy - b.lift * (1 - fall * fall) - Math.sin(fall * Math.PI) * 5);
+      ctx.rotate(b.tip * fall * Math.PI);
+      ctx.translate(-b.gx, -(cy - b.lift));
+    } else {
+      // Front-facing creeps crumple flat onto the ground.
+      ctx.translate(b.gx, b.gy - b.lift * (1 - fall * fall));
+      ctx.scale(1 + 0.3 * fall, 1 - 0.7 * fall);
+      ctx.translate(-b.gx, -(b.gy - b.lift));
+    }
+    blitCreep(ctx, b, t < 0.15 ? whiteOf(b.sprite) : b.sprite);
+    ctx.restore();
+
+    // Dust kicked up from the ground point
+    const reach = (c.boss ? 9 : 5) + (c.boss ? 20 : 11) * t;
+    const size = c.boss ? 4 : 3;
+    ctx.globalAlpha = (1 - t) * 0.7;
+    ctx.fillStyle = '#E7E0D2';
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.047 + 0.4;
+      ctx.fillRect(
+        Math.round(b.gx + Math.cos(a) * reach) - 1,
+        Math.round(b.gy + Math.sin(a) * reach * 0.5 - t * 4) - 1,
+        size,
+        size
+      );
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep, nowSec: number) {
+  const track = trackCreep(creep, nowSec);
   const frameIdx: 0 | 1 = Math.floor(creep.animTime * 6) % 2 === 0 ? 0 : 1;
   const voxel = spriteAtlas.hasVoxels()
     ? spriteAtlas.getVoxelCreep(creep.trait, creep.hero, creepDir4(creep), frameIdx)
@@ -864,16 +1074,27 @@ function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep) {
   // Blit the creep: a voxel sprite stands on its ground point; a pixel sprite is centred.
   const spriteLeft = Math.round(x - drawW / 2);
   const spriteTop = (voxel ? Math.round(y + 5 - drawH) : Math.round(y - drawH / 2)) - lift;
-  if (voxel) {
-    ctx.drawImage(sprite, Math.round(x - voxel.groundX), Math.round(y + 5 - voxel.groundY) - lift);
-  } else if (spriteAtlas.creepsFaceSideways() && creepWalksLeft(creep)) {
-    ctx.save();
-    ctx.translate(spriteLeft + drawW, spriteTop);
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    ctx.restore();
-  } else {
-    ctx.drawImage(sprite, spriteLeft, spriteTop, drawW, drawH);
+  const walksLeft = voxel ? creepDir4(creep) === 2 : spriteAtlas.creepsFaceSideways() && creepWalksLeft(creep);
+  const blit: CreepBlit = track.blit ?? (track.blit = {} as CreepBlit);
+  blit.sprite = sprite;
+  blit.native = !!voxel;
+  blit.left = voxel ? Math.round(x - voxel.groundX) : spriteLeft;
+  blit.top = voxel ? Math.round(y + 5 - voxel.groundY) - lift : spriteTop;
+  blit.w = drawW;
+  blit.h = drawH;
+  blit.flip = !voxel && walksLeft;
+  blit.gx = x;
+  blit.gy = voxel ? y + 5 : spriteTop + lift + drawH;
+  blit.lift = lift;
+  blit.tip = walksLeft ? 1 : -1;
+  blitCreep(ctx, blit, sprite);
+
+  // Hit flash: a white silhouette that fades out within a few frames.
+  const sinceHit = nowSec - track.hitAt;
+  if (sinceHit >= 0 && sinceHit < FLASH_SEC) {
+    ctx.globalAlpha = 0.8 * (1 - sinceHit / FLASH_SEC);
+    blitCreep(ctx, blit, whiteOf(sprite));
+    ctx.globalAlpha = 1;
   }
 
   // Pinned by a Harpoon: a dart stuck in its back, tail feather up.
@@ -1027,6 +1248,14 @@ export function renderArenaFrame(ctx: CanvasRenderingContext2D, frame: RenderFra
   updateRenderQuality(frame.nowSec);
   attachFontListener();
 
+  // Hit-feedback clock: a jump (tab was hidden, match restarted) skips this frame's effects.
+  fxFrame++;
+  const fxGap = frame.nowSec - fxLastNow;
+  const fxJumped = fxGap < 0 || fxGap > 0.5;
+  fxDt = Math.max(1 / 240, Math.min(0.1, fxGap));
+  fxLastNow = frame.nowSec;
+  const [shakeX, shakeY] = shakeOffset(frame.nowSec);
+
   occupied.fill(0);
   for (const t of frame.towers) occupied[t.y * GRID_COLS + t.x] = 1;
   const isOccupied = (x: number, y: number) => occupied[y * GRID_COLS + x] === 1;
@@ -1064,13 +1293,20 @@ export function renderArenaFrame(ctx: CanvasRenderingContext2D, frame: RenderFra
       boardViewHash = v;
     }
   }
+  const base = shakeX || shakeY ? ctx.getTransform?.() : undefined;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(boardCanvas, 0, 0);
+  if (shakeX || shakeY) {
+    // The shaken board leaves a thin strip uncovered at two edges.
+    ctx.fillStyle = theme.baseBg;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  ctx.drawImage(boardCanvas, Math.round(shakeX * (base?.a ?? 1)), Math.round(shakeY * (base?.d ?? 1)));
   ctx.restore();
 
   ctx.save();
-  // Apply camera zoom & pan transform
+  // Apply board shake, then camera zoom & pan transform
+  ctx.translate(shakeX, shakeY);
   ctx.translate(frame.camera.panX, frame.camera.panY);
   ctx.scale(frame.camera.zoom, frame.camera.zoom);
 
@@ -1309,9 +1545,11 @@ export function renderArenaFrame(ctx: CanvasRenderingContext2D, frame: RenderFra
   }
 
   // 10. Animated Pixel Creeps
+  drawCorpses(ctx, frame.nowSec);
   for (const creep of frame.creeps) {
-    drawCreep(ctx, creep);
+    drawCreep(ctx, creep, frame.nowSec);
   }
+  settleCreepFx(frame, fxJumped);
 
   // 11. Subtle Expanding Impact & Pulse Rings (crisp & readable without covering the maze)
   for (const ring of frame.impactRings) {
@@ -1379,6 +1617,21 @@ export function renderArenaFrame(ctx: CanvasRenderingContext2D, frame: RenderFra
     for (const ft of frame.floatingTexts) {
       ctx.font = ft.big ? big : small;
       ctx.globalAlpha = Math.max(0, ft.ttl / ft.maxTtl);
+      // A crit number (the simulation writes them as "12!") pops in large and settles
+      // back to the normal small size within a few frames.
+      const pop = !ft.big && ft.text.endsWith('!') ? Math.max(0, 1 - (ft.maxTtl - ft.ttl) / CRIT_POP_SEC) : 0;
+      if (pop > 0) {
+        const scale = 1 + 0.75 * pop;
+        ctx.save();
+        ctx.translate(Math.round(ft.x), Math.round(ft.y - 3 * pop));
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(ft.text, 1, 1);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(ft.text, 0, 0);
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = '#0F172A';
       ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
       ctx.fillStyle = ft.color;
