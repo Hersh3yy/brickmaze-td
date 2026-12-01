@@ -54,9 +54,11 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
   hard: {
     id: 'hard',
     label: 'Hard',
-    tagline: '15 lives · +43% HP · Faster waves · +35% XP',
+    tagline: '15 lives · +52% HP · Faster waves · +35% XP',
     startingLives: 15,
-    hpMult: 1.28,
+    // 2 Dec 2026: 1.28 -> 1.34, Hiren found Hard a tad too easy. Bot wins 16 -> 14 of 100.
+    // HP percentages in the taglines are against Standard's 0.88.
+    hpMult: 1.34,
     speedMult: 1.08,
     armorBonus: 0.05,
     xpMult: 1.35,
