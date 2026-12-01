@@ -28,9 +28,9 @@ const side = SIDES[team];
 const enemy = SIDES[team === 0 ? 1 : 0];
 
 const DIFFICULTIES: { id: Difficulty; label: string; text: string }[] = [
-  { id: 'easy', label: 'Easy', text: 'The mice earn less and think slower.' },
-  { id: 'normal', label: 'Normal', text: 'An even fight.' },
-  { id: 'hard', label: 'Hard', text: 'The mice earn more and counter you fast.' },
+  { id: 'easy', label: 'Easy', text: 'The mice earn less, think slower and never cast spells.' },
+  { id: 'normal', label: 'Normal', text: 'The mice earn a bit less than you and aim their spells loosely.' },
+  { id: 'hard', label: 'Hard', text: 'The mice earn more, counter you fast and aim well.' },
 ];
 
 const HOW_TO_PLAY = [

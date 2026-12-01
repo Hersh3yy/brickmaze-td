@@ -17,6 +17,7 @@ import {
   UNIT_LIST,
   upgradeCost,
   type BuildingKind,
+  type SpellKind,
   type UnitKind,
 } from './rules';
 import { isCellFree, random, type Command, type Entity, type MatchState, type PlayerState, type Unit } from './simulation';
@@ -106,34 +107,42 @@ function densest(units: Unit[], radius: number): { at: Entity | null; count: num
   return { at, count };
 }
 
+/** Cast at a point, missed by up to `aimMiss` of the radius in a random direction. */
+function castAt(state: MatchState, p: PlayerState, spell: SpellKind, at: Entity, out: Command[]) {
+  const miss = DIFFICULTY[p.difficulty].aimMiss * SPELL_STATS[spell].radius * random(state);
+  const angle = random(state) * Math.PI * 2;
+  out.push({ kind: 'cast', player: p.id, spell, x: at.x + Math.cos(angle) * miss, y: at.y + Math.sin(angle) * miss });
+}
+
 function thinkSpells(state: MatchState, p: PlayerState, out: Command[]) {
   p.spellThinkLeft -= TICK;
   if (p.spellThinkLeft > 0) return;
-  p.spellThinkLeft = 1;
+  const diff = DIFFICULTY[p.difficulty];
+  p.spellThinkLeft = diff.spellEvery;
 
   const enemies = state.units.filter((u) => u.team !== p.team);
   const friends = state.units.filter((u) => u.team === p.team);
 
   if (p.spellCooldown.blast <= 0) {
     const d = densest(enemies, SPELL_STATS.blast.radius);
-    if (d.at && d.count >= 4) {
-      out.push({ kind: 'cast', player: p.id, spell: 'blast', x: d.at.x, y: d.at.y });
+    if (d.at && d.count >= diff.spellCrowd) {
+      castAt(state, p, 'blast', d.at, out);
       return;
     }
   }
   if (p.spellCooldown.heal <= 0) {
     const hurt = friends.filter((u) => u.hp < u.maxHp * 0.6);
     const d = densest(hurt, SPELL_STATS.heal.radius);
-    if (d.at && d.count >= 3) {
-      out.push({ kind: 'cast', player: p.id, spell: 'heal', x: d.at.x, y: d.at.y });
+    if (d.at && d.count >= diff.spellCrowd - 1) {
+      castAt(state, p, 'heal', d.at, out);
       return;
     }
   }
   if (p.spellCooldown.rush <= 0) {
     const fighting = friends.filter((u) => u.target && u.target.team !== p.team && (u.target as Unit).type === 'unit');
     const d = densest(fighting, SPELL_STATS.rush.radius);
-    if (d.at && d.count >= 5) {
-      out.push({ kind: 'cast', player: p.id, spell: 'rush', x: d.at.x, y: d.at.y });
+    if (d.at && d.count >= diff.spellCrowd + 1) {
+      castAt(state, p, 'rush', d.at, out);
     }
   }
 }

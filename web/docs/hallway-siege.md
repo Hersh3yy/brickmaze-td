@@ -2,7 +2,7 @@
 
 Working title: **Hallway Siege**. Other ideas: *Fort & Nest*, *Skirting Board War*, *Lights Out: The Long Hallway*. Hiren picks the real one.
 
-**Status (2 Dec 2026):** a first playable version is on the `siege` branch, which is not pushed. Run it with the `hallway-siege` launch entry (port 3210) and open `/siege`.
+**Status (2 Dec 2026):** a first playable version is on the `siege` branch, which is not pushed. Run it with the `hallway-siege` launch entry (port 3210) and open `/siege`. It was retuned after Hiren's first play (see the end of this note).
 
 The genre comes from a Warcraft 3 custom map Hiren loved. Only the genre and its mechanics come along. Every name, unit, building, number, board and piece of art is our own.
 
@@ -37,17 +37,19 @@ These timings come from computer-only test matches.
 
 - **0:00** Each player starts with 180, enough for two buildings.
 - **About 0:30** The first units meet on the rug.
-- **About 2:00** The plots are full, and gold goes into upgrades. Kills pay a small bounty, so the team that wins fights can push.
-- **4:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
-- **6:00 (lights on)** If no castle has fallen yet, the match ends. The team whose castle has more health left wins. If that is level, the team with more kills wins.
+- **About 2:00** The plots are full, and gold goes into upgrades. Kills pay a bounty, so the team that wins fights can push.
+- **6:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
+- **8:00 (lights on)** If no castle has fallen yet, the match ends. The team whose castle has more health left wins. If that is level, the team with more kills wins.
 
-In ten seeded matches between equal computer teams, 8 end with a fallen castle between 3:47 and 5:34, and 2 reach lights on. The toys won 6, the mice 4. A team that builds nothing falls in about a minute.
+In ten seeded matches between equal computer teams, all 10 end with a fallen castle, between 3:02 and 4:20. A team that builds nothing falls in about a minute.
+
+A test plays a steady but plain player: a fixed build mix, upgrades, so-so spells, and no countering. With a computer teammate, it wins about 8 of 12 matches on Easy, 3 of 12 on Normal and none on Hard. A person who counters should do better.
 
 ## Who plays
 
 - **2 against 2.** You and a computer teammate play the toys. Two computer players play the mice.
 - **The computer player** is the same for teammates and opponents. It opens with melee, then ranged, then builds a mix. After a while it counter-builds against what the other team fields most. It upgrades once its plot is full, adds a tower when its castle is under pressure, and casts spells on big clashes.
-- **Easy, Normal and Hard** change the opponents' income (85%, 100% or 115%), how often they think, and how soon they start countering.
+- **Easy, Normal and Hard** change the opponents' income (85%, 88% or 110%), how often they think, how soon they start countering, and their spells. Easy mice never cast. Normal mice cast only on big crowds and often miss. Hard mice cast often and aim well.
 - **Ready for multiplayer:** the simulation runs in fixed steps of 1/20 s and changes only through commands (build, upgrade, cast). With the same seed and the same commands, two computers play exactly the same match.
 
 ## Buildings and units
@@ -56,10 +58,10 @@ The rules (`app/games/siege/rules.ts`) only use plain ids. Names, characters and
 
 | Rule id | Cost | Unit | Toys (Night Shift) | Mice (Wainscot Clan) |
 | --- | --- | --- | --- | --- |
-| `melee` | 80 | a unit every 8 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
-| `ranged` | 100 | a unit every 10 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
-| `heavy` | 170 | a unit every 16 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
-| `tower` | 120 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
+| `melee` | 80 | a unit every 11 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
+| `ranged` | 100 | a unit every 14 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
+| `heavy` | 170 | a unit every 22 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
+| `tower` | 200 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
 
 Damage by attack (rows) and armour (columns):
 
@@ -75,9 +77,9 @@ In plain words: **melee beats ranged**, **ranged beats heavy**, and **heavy beat
 **Other rules:**
 - A building adds 10% of its price to its owner's income.
 - An upgrade costs the building's price (to level 2), then 1.5 times its price (to level 3). Each level gives +30% health and damage.
-- A kill pays 6% of that unit's building price. Destroying a building pays 25% of its price.
+- A kill pays 10% of that unit's building price. Destroying a building pays 30% of its price.
 - Each player can have at most 40 units alive at once.
-- Castles have 4000 health and shoot back a little.
+- Castles have 3000 health and shoot back a little.
 
 ## Spells
 
@@ -85,9 +87,9 @@ Each player has three spells with cooldowns, aimed on the board. They start half
 
 | Rule id | What it does | Cooldown | Toys | Mice |
 | --- | --- | --- | --- | --- |
-| `blast` | 130 damage in a small circle (half to buildings) | 25 s | **Marble Drop** | **Crumb Bomb** |
-| `heal` | Heals your units in a circle for 160 | 30 s | **Patch-Up** | **Lick Wounds** |
-| `rush` | Your units in a circle move and hit 50% faster for 6 s | 35 s | **Full Wind-Up** | **Squeak Rally** |
+| `blast` | 70 damage in a small circle (half to buildings) | 40 s | **Marble Drop** | **Crumb Bomb** |
+| `heal` | Heals your units in a circle for 90 | 45 s | **Patch-Up** | **Lick Wounds** |
+| `rush` | Your units in a circle move and hit 30% faster for 5 s | 50 s | **Full Wind-Up** | **Squeak Rally** |
 
 ## Controls
 
@@ -144,3 +146,14 @@ Unlike BrickMaze TD's Lights Out, it uses no voxel 3D. Its pixel-grid sprites ar
 - **Not shared:** each game keeps its own rules and simulation under `app/games/<game>/`.
 - BrickMaze TD is parked until January and has not moved. Moving it into `app/games/brickmaze/` and turning the start page into a picker is a January job. Until then, a link on its start screen leads here.
 - BrickMaze TD's own World still mixes lore with its rule ids. When it moves, its characters can come from `app/lore/` too.
+
+## Retune after the first play (2 Dec)
+
+Hiren's words: "overloaded", "mice too stronk", "pace is also too high", "towers more expensive".
+
+- **Slower pace.** Units walk about 25% slower, and buildings send a unit about 40% less often. Sudden death moved to 6:00 and lights on to 8:00.
+- **Towers cost more:** 200 instead of 120.
+- **Weaker spells,** with longer cooldowns. The computer's spells were deciding almost every fight. A test player who never cast lost 12 of 12 even on Easy, and won 12 of 12 once the mice could not cast.
+- **The mice play their difficulty.** Easy mice never cast. Normal mice cast less, only on big crowds, and miss more. Normal mice also earn 88% instead of 100%.
+- **Tried and dropped:** a lower unit limit (25). It made both teams stall in the middle until lights on, because neither side could ever break through. The limit stays at 40.
+- **To make up for the slower pace:** castles have 3000 health instead of 4000, and kills pay a bit more, so a team that wins fights can still push.

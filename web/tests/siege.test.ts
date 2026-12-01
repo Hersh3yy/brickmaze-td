@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { BUILDING_STATS, ECONOMY, LIGHTS_ON_AT, SPELL_STATS, UNIT_STATS, type UnitKind } from '~/games/siege/rules'
-import { addUnit, createMatch, sendCommand, step, type MatchState } from '~/games/siege/simulation'
+import {
+  BUILDING_STATS,
+  ECONOMY,
+  LIGHTS_ON_AT,
+  PLOT_COLS,
+  PLOT_ROWS,
+  SPELL_STATS,
+  UNIT_STATS,
+  upgradeCost,
+  type BuildingKind,
+  type Difficulty,
+  type UnitKind,
+} from '~/games/siege/rules'
+import { addUnit, createMatch, isCellFree, sendCommand, step, type MatchState } from '~/games/siege/simulation'
 
 /** Play until the match ends; returns the final state. */
 function playOut(state: MatchState): MatchState {
@@ -20,6 +32,46 @@ function run(state: MatchState, ticks: number) {
     state.events = []
   }
   return events
+}
+
+/**
+ * A steady but plain player in slot 0: builds a fixed mix every 3 s, upgrades once the plot
+ * is full, and casts a spell now and then without aiming well. It never counters. A person
+ * who reads the board should do better than this.
+ */
+function steadyPlayer(seed: number, difficulty: Difficulty): MatchState {
+  const s = createMatch({ seed, humans: [0], difficulty })
+  const order: BuildingKind[] = ['melee', 'ranged', 'melee', 'heavy', 'ranged']
+  let next = 0
+  while (s.winner === null) {
+    const p = s.players[0]!
+    if (s.tick % 60 === 0) {
+      let cell = -1
+      for (let c = 0; c < PLOT_COLS * PLOT_ROWS && cell < 0; c++) if (isCellFree(s, 0, c)) cell = c
+      if (cell >= 0) {
+        const want = order[next % order.length]!
+        if (p.gold >= BUILDING_STATS[want].cost) {
+          sendCommand(s, { kind: 'build', player: 0, cell, building: want })
+          next++
+        }
+      } else {
+        const b = s.buildings.filter((x) => x.owner === 0 && upgradeCost(x.kind, x.level) !== null).sort((x, y) => x.level - y.level)[0]
+        if (b && p.gold >= upgradeCost(b.kind, b.level)!) sendCommand(s, { kind: 'upgrade', player: 0, building: b.id })
+      }
+    }
+    if (s.tick % 100 === 50) {
+      const foes = s.units.filter((u) => u.team === 1).sort((a, b) => a.x - b.x)
+      const friends = s.units.filter((u) => u.team === 0)
+      if (p.spellCooldown.blast <= 0 && foes[0]) sendCommand(s, { kind: 'cast', player: 0, spell: 'blast', x: foes[0].x, y: foes[0].y })
+      const hurt = [...friends].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+      if (p.spellCooldown.heal <= 0 && hurt && hurt.hp < hurt.maxHp * 0.6) sendCommand(s, { kind: 'cast', player: 0, spell: 'heal', x: hurt.x, y: hurt.y })
+      const front = [...friends].sort((a, b) => b.x - a.x)[0]
+      if (p.spellCooldown.rush <= 0 && front && foes.length) sendCommand(s, { kind: 'cast', player: 0, spell: 'rush', x: front.x, y: front.y })
+    }
+    step(s)
+    s.events = []
+  }
+  return s
 }
 
 /** A match where every slot is a person who does nothing, so nothing acts unless a test says so. */
@@ -131,7 +183,14 @@ describe('Hallway Siege simulation', () => {
     expect(s.lightsOn).toBe(false)
   })
 
-  // Balance guard: equal computer teams should usually break through, not stall until the end.
+  // Balance guards. If one fails after a rules change, look at the numbers before loosening it.
+  it('difficulty: a steady plain player wins most Easy matches and loses most Hard ones', () => {
+    const wins = (d: Difficulty) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((seed) => steadyPlayer(seed, d).winner === 0).length
+    expect(wins('easy')).toBeGreaterThanOrEqual(6)
+    expect(wins('hard')).toBeLessThanOrEqual(2)
+  }, 120000)
+
+  // Equal computer teams should break through, not stall until the lights come on.
   it('most computer-only matches end with a fallen castle in three to six minutes', () => {
     const times: number[] = []
     let byCastle = 0
