@@ -1,0 +1,188 @@
+/**
+ * Hallway Siege rules. Plain ids and numbers only: no names, art or flavour. Those live in
+ * the theme layer (`theme.ts`), so the toys and mice can be swapped without touching balance.
+ *
+ * Distances are in board pixels (the board is BOARD_W x BOARD_H), time in seconds.
+ */
+
+export const TICK = 1 / 20;
+export const BOARD_W = 960;
+export const BOARD_H = 540;
+
+export type TeamId = 0 | 1;
+export type PlayerId = 0 | 1 | 2 | 3;
+export type BuildingKind = 'melee' | 'ranged' | 'heavy' | 'tower';
+export type UnitKind = Exclude<BuildingKind, 'tower'>;
+export type AttackType = 'blade' | 'shot' | 'crush' | 'spark';
+export type ArmourType = 'light' | 'guarded' | 'plated' | 'fort';
+export type SpellKind = 'blast' | 'heal' | 'rush';
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export const BUILDING_LIST: BuildingKind[] = ['melee', 'ranged', 'heavy', 'tower'];
+export const UNIT_LIST: UnitKind[] = ['melee', 'ranged', 'heavy'];
+export const SPELL_LIST: SpellKind[] = ['blast', 'heal', 'rush'];
+
+/** Damage multiplier: DAMAGE_TABLE[attack][armour]. Melee > ranged > heavy > melee. */
+export const DAMAGE_TABLE: Record<AttackType, Record<ArmourType, number>> = {
+  blade: { light: 1.5, guarded: 1, plated: 0.5, fort: 0.5 },
+  shot: { light: 1, guarded: 0.75, plated: 1.75, fort: 0.5 },
+  crush: { light: 0.5, guarded: 1.5, plated: 1, fort: 1.5 },
+  spark: { light: 1, guarded: 1, plated: 1, fort: 0.25 },
+};
+
+/** Which unit kind beats which, for the computer player and the in-game hint. */
+export const COUNTER_OF: Record<UnitKind, UnitKind> = {
+  ranged: 'melee',
+  heavy: 'ranged',
+  melee: 'heavy',
+};
+
+export interface UnitStats {
+  hp: number;
+  damage: number;
+  /** Seconds between hits. */
+  cooldown: number;
+  /** Reach, measured from the edge of the target. */
+  range: number;
+  /** How far it notices enemies. */
+  sight: number;
+  speed: number;
+  radius: number;
+  attack: AttackType;
+  armour: ArmourType;
+}
+
+export const UNIT_STATS: Record<UnitKind, UnitStats> = {
+  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 42, radius: 8, attack: 'blade', armour: 'guarded' },
+  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 38, radius: 7, attack: 'shot', armour: 'light' },
+  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 26, radius: 11, attack: 'crush', armour: 'plated' },
+};
+
+export interface BuildingStats {
+  cost: number;
+  hp: number;
+  /** Seconds between units sent (production buildings only). */
+  trainTime?: number;
+  /** Towers shoot like a unit that never walks. */
+  tower?: { damage: number; cooldown: number; range: number; attack: AttackType };
+}
+
+export const BUILDING_STATS: Record<BuildingKind, BuildingStats> = {
+  melee: { cost: 80, hp: 300, trainTime: 8 },
+  ranged: { cost: 100, hp: 280, trainTime: 10 },
+  heavy: { cost: 170, hp: 380, trainTime: 16 },
+  tower: { cost: 120, hp: 550, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
+};
+
+export const BUILDING_SIZE = 30;
+
+export const CASTLE = {
+  hp: 4000,
+  radius: 40,
+  armour: 'fort' as ArmourType,
+  /** The castle defends itself a little, so a trickle of units cannot win on its own. */
+  damage: 20,
+  cooldown: 1,
+  range: 110,
+  attack: 'spark' as AttackType,
+};
+
+export const ECONOMY = {
+  startGold: 180,
+  /** Income is paid every incomeEvery seconds. */
+  incomeEvery: 5,
+  baseIncome: 12,
+  /** Part of a building's price added to its owner's income for good. */
+  buildingIncomeShare: 0.1,
+  /** Living units per player, to keep the board readable and the frame rate up. */
+  unitCap: 40,
+};
+
+export interface SpellStats {
+  cooldown: number;
+  radius: number;
+  /** blast: damage; heal: hit points; rush: speed and attack-speed bonus. */
+  power: number;
+  /** rush only: seconds. */
+  duration?: number;
+}
+
+export const SPELL_STATS: Record<SpellKind, SpellStats> = {
+  blast: { cooldown: 25, radius: 50, power: 130 },
+  heal: { cooldown: 30, radius: 60, power: 160 },
+  rush: { cooldown: 35, radius: 70, power: 0.5, duration: 6 },
+};
+
+/** Spells start partly charged so they matter in the first clash. */
+export const SPELL_START_CHARGE = 0.5;
+
+/** From this time castles take double damage. */
+export const SUDDEN_DEATH_AT = 240;
+/**
+ * When the lights come on the match ends: the team whose castle has more health left wins,
+ * and if that is level, the team with more kills. Most matches end long before.
+ */
+export const LIGHTS_ON_AT = 360;
+
+/** Buildings can be upgraded twice. Each level makes its units (or its shots) stronger. */
+export const MAX_LEVEL = 3;
+export const LEVEL_BONUS = 0.3;
+/** Upgrade price as a multiple of the building's price: to level 2, then to level 3. */
+export const UPGRADE_COST_MULT = [1, 1.5];
+
+export function upgradeCost(kind: BuildingKind, level: number): number | null {
+  if (level >= MAX_LEVEL) return null;
+  return Math.round(BUILDING_STATS[kind].cost * UPGRADE_COST_MULT[level - 1]!);
+}
+
+export function levelMult(level: number): number {
+  return 1 + LEVEL_BONUS * (level - 1);
+}
+
+/** Gold for a kill, so the team that wins fights can build more and push. */
+export const BOUNTY_SHARE = { unit: 0.06, building: 0.25 };
+
+export const DIFFICULTY: Record<Difficulty, { incomeMult: number; thinkEvery: number; counterAfter: number }> = {
+  easy: { incomeMult: 0.85, thinkEvery: 3.2, counterAfter: 90 },
+  normal: { incomeMult: 1, thinkEvery: 2.2, counterAfter: 60 },
+  hard: { incomeMult: 1.15, thinkEvery: 1.4, counterAfter: 40 },
+};
+
+/** Each player builds on a small grid of cells next to their team's castle. */
+export const PLOT_COLS = 3;
+export const PLOT_ROWS = 4;
+export const PLOT_CELL = 36;
+
+export const TEAM_OF: Record<PlayerId, TeamId> = { 0: 0, 1: 0, 2: 1, 3: 1 };
+export const PLAYERS: PlayerId[] = [0, 1, 2, 3];
+
+export function castlePos(team: TeamId) {
+  return { x: team === 0 ? 70 : BOARD_W - 70, y: BOARD_H / 2 };
+}
+
+/** Top-left corner of a player's plot. Players 0 and 2 build at the top, 1 and 3 at the bottom. */
+export function plotOrigin(player: PlayerId) {
+  const team = TEAM_OF[player];
+  const top = player === 0 || player === 2;
+  const w = PLOT_COLS * PLOT_CELL;
+  const h = PLOT_ROWS * PLOT_CELL;
+  const x = team === 0 ? 130 : BOARD_W - 130 - w;
+  const y = top ? 40 : BOARD_H - 40 - h;
+  return { x, y };
+}
+
+export function cellCenter(player: PlayerId, cell: number) {
+  const o = plotOrigin(player);
+  const col = cell % PLOT_COLS;
+  const row = Math.floor(cell / PLOT_COLS);
+  return { x: o.x + col * PLOT_CELL + PLOT_CELL / 2, y: o.y + row * PLOT_CELL + PLOT_CELL / 2 };
+}
+
+/** The plot cell under a board point, or -1. */
+export function cellAt(player: PlayerId, x: number, y: number): number {
+  const o = plotOrigin(player);
+  const col = Math.floor((x - o.x) / PLOT_CELL);
+  const row = Math.floor((y - o.y) / PLOT_CELL);
+  if (col < 0 || row < 0 || col >= PLOT_COLS || row >= PLOT_ROWS) return -1;
+  return row * PLOT_COLS + col;
+}
