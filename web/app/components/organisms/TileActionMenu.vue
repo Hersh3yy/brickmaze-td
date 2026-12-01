@@ -42,6 +42,8 @@ const emit = defineEmits<{
 }>();
 
 const PANEL_WIDTH = 224;
+/** The tower list is wider: each row carries an icon, a role line and three ratings. */
+const BUILD_PANEL_WIDTH = 272;
 const GAP = 8;
 const EDGE = 4;
 
@@ -68,7 +70,7 @@ const panelStyle = computed(() => {
   const rect = props.tileRect(props.menu.coord);
   if (!rect) return { display: 'none' };
 
-  const w = PANEL_WIDTH;
+  const w = props.menu.kind === 'build' ? BUILD_PANEL_WIDTH : PANEL_WIDTH;
   const h = panelHeight.value;
   const cx = rect.x + rect.size / 2;
   const cy = rect.y + rect.size / 2;
@@ -136,11 +138,29 @@ const partnerMarks = computed(() => {
 
 const world = useWorld();
 
+/** How the five towers compare, rated 1 to 5 against the best of each kind. */
+const TOWER_RATINGS = (() => {
+  const best = (pick: (t: TowerType) => number) => Math.max(...TOWER_LIST.map(pick));
+  const hit = best((t) => TOWER_DEFS[t].baseDamage);
+  const speed = best((t) => TOWER_DEFS[t].baseFireRate);
+  const reach = best((t) => TOWER_DEFS[t].baseRange);
+  return Object.fromEntries(
+    TOWER_LIST.map((t) => [
+      t,
+      [
+        { label: 'Hit', pips: fivePips(TOWER_DEFS[t].baseDamage, hit) },
+        { label: 'Speed', pips: fivePips(TOWER_DEFS[t].baseFireRate, speed) },
+        { label: 'Reach', pips: fivePips(TOWER_DEFS[t].baseRange, reach) },
+      ],
+    ])
+  ) as Record<TowerType, { label: string; pips: number }[]>;
+})();
+
 const title = computed(() => {
   const m = props.menu;
   if (m.kind === 'draft') return 'Keep this brick?';
   if (m.kind === 'tower') return world.value.text.towers[m.tower.type].name;
-  return m.isGray ? 'Gray wall: arm it' : 'Arm this brick';
+  return m.isGray ? 'Gray wall: pick a tower' : 'Pick a tower for this brick';
 });
 
 const ammoName = computed(() => {
@@ -244,22 +264,48 @@ const KEY_HINT = 'pointer-coarse:hidden font-mono text-[10px] text-slate-500';
         type="button"
         role="menuitem"
         :disabled="gold < TOWER_DEFS[type].cost"
-        :class="[ITEM, 'hover:bg-white/8']"
+        :class="[ITEM, 'hover:bg-white/8 !items-start !py-2']"
         :title="world.text.towers[type].description"
         @click="emit('mount', type)"
       >
-        <span :class="[KEY_HINT, 'w-3']">{{ idx + 1 }}</span>
+        <img
+          :src="towerIconUrl(world.id, type)"
+          alt=""
+          width="32"
+          height="32"
+          class="shrink-0 self-start mt-0.5 [image-rendering:pixelated]"
+        />
         <span class="flex-1 min-w-0">
-          <span class="block font-semibold text-slate-100 truncate">{{ world.text.towers[type].name }}</span>
-          <span class="block text-[10px] text-slate-400 truncate">{{ TOWER_DEFS[type].shortRole }}</span>
-        </span>
-        <span
-          :class="[
-            'font-mono font-bold tabular-nums',
-            gold >= TOWER_DEFS[type].cost ? 'text-amber-300' : 'text-rose-400',
-          ]"
-        >
-          {{ TOWER_DEFS[type].cost }}g
+          <span class="flex items-baseline justify-between gap-2">
+            <span class="font-semibold text-slate-100 truncate">{{ world.text.towers[type].name }}</span>
+            <span
+              :class="[
+                'font-mono font-bold tabular-nums shrink-0',
+                gold >= TOWER_DEFS[type].cost ? 'text-amber-300' : 'text-rose-400',
+              ]"
+            >
+              {{ TOWER_DEFS[type].cost }}g
+            </span>
+          </span>
+          <span class="block text-[11px] text-slate-300 leading-snug">{{ world.text.towers[type].role }}</span>
+          <span class="flex items-center gap-2.5 mt-1">
+            <span
+              v-for="rating in TOWER_RATINGS[type]"
+              :key="rating.label"
+              class="flex items-center gap-1 text-[9px] uppercase tracking-wide text-slate-500"
+              :title="`${rating.label}: ${rating.pips} of 5`"
+            >
+              {{ rating.label }}
+              <span class="flex gap-px" aria-hidden="true">
+                <span
+                  v-for="n in 5"
+                  :key="n"
+                  :class="['w-1 h-2 rounded-[1px]', n <= rating.pips ? 'bg-sky-300' : 'bg-slate-600/60']"
+                />
+              </span>
+            </span>
+            <span :class="[KEY_HINT, 'ml-auto']">{{ idx + 1 }}</span>
+          </span>
         </span>
       </button>
 

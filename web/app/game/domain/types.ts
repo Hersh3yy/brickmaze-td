@@ -7,6 +7,8 @@ export type CellKind =
   | 'CP1'
   | 'CP2'
   | 'CP3'
+  | 'CP4'
+  | 'CP5'
   | 'EXIT'
   | 'GRAY_WALL'
   | 'TURN_DRAFT'
@@ -31,7 +33,8 @@ export type GamePhase =
   | 'VICTORY'
   | 'GAME_OVER';
 
-export type MapLayoutId = 'crossroad' | 'twin_choke' | 'spiral_vault';
+/** One map for now: every match is played on the same board. */
+export type MapLayoutId = 'crossroad';
 
 export type DifficultyId = 'standard' | 'hard' | 'brutal';
 

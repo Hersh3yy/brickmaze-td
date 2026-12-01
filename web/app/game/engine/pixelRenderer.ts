@@ -97,6 +97,8 @@ const KIND_ID: Record<CellKind, number> = {
   CP1: 2,
   CP2: 3,
   CP3: 4,
+  CP4: 10,
+  CP5: 11,
   EXIT: 5,
   GRAY_WALL: 6,
   TURN_DRAFT: 7,
@@ -201,6 +203,12 @@ function rebuildGridDerived(frame: RenderFrameInput) {
           break;
         case 'CP3':
           waypointCells.push({ px, py, label: '3', accent: '#F59E0B' });
+          break;
+        case 'CP4':
+          waypointCells.push({ px, py, label: '4', accent: '#F59E0B' });
+          break;
+        case 'CP5':
+          waypointCells.push({ px, py, label: '5', accent: '#F59E0B' });
           break;
         case 'EXIT':
           waypointCells.push({ px, py, label: 'OUT', accent: '#EF4444' });
@@ -879,6 +887,16 @@ let shakeStart = -1;
 let shakeDur = 0;
 let shakeAmp = 0;
 let reducedMotion: boolean | null = null;
+
+/** Forgets every creep and effect in flight. Call when another match takes over the renderer. */
+export function resetRenderFx() {
+  creepTracks.clear();
+  corpses.length = 0;
+  shakeStart = -1;
+  shakeDur = 0;
+  shakeAmp = 0;
+  fxLastPhase = null;
+}
 
 function startShake(amp: number, dur: number, nowSec: number) {
   if (reducedMotion === null) {

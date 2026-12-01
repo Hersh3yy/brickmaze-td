@@ -46,7 +46,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     // Standard should be winnable: strong builds win 90-100%, an all-repeater build ~60%,
     // a spread-thin build reaches the final boss. Hard and Brutal are the real challenge.
     // Strategy matters more than difficulty; a cannon-only build cannot beat fliers.
-    hpMult: 0.95,
+    hpMult: 0.88,
     speedMult: 1.0,
     armorBonus: 0,
     xpMult: 1.0,
@@ -56,7 +56,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     label: 'Hard',
     tagline: '15 lives · +43% HP · Faster waves · +35% XP',
     startingLives: 15,
-    hpMult: 1.4,
+    hpMult: 1.28,
     speedMult: 1.08,
     armorBonus: 0.05,
     xpMult: 1.35,
@@ -66,7 +66,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     label: 'Brutal',
     tagline: '10 lives · +57% HP · Heavy armor · +75% XP',
     startingLives: 10,
-    hpMult: 1.55,
+    hpMult: 1.45,
     speedMult: 1.15,
     armorBonus: 0.1,
     xpMult: 1.75,
@@ -144,7 +144,6 @@ export const SYNERGY_CATALOG: Record<SynergyInfo['id'], SynergyInfo> = {
 /** Tower rules. Names and descriptions live in the World (game/worlds). */
 export interface TowerDefinition {
   type: TowerType;
-  shortRole: string;
   cost: number;
   /** Cost to reach tier 2, tier 3 and Elite (tier 4). */
   upgradeCosts: [number, number, number];
@@ -163,7 +162,6 @@ export const TOWER_LIST: TowerType[] = ['repeater', 'cannon', 'pulse', 'sniper',
 export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   repeater: {
     type: 'repeater',
-    shortRole: 'Twin Rapid',
     cost: 45,
     upgradeCosts: [65, 125, 750],
     baseDamage: 14,
@@ -176,7 +174,6 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   },
   cannon: {
     type: 'cannon',
-    shortRole: 'Arcing Blast',
     cost: 65,
     upgradeCosts: [90, 165, 1000],
     baseDamage: 38,
@@ -189,7 +186,6 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   },
   pulse: {
     type: 'pulse',
-    shortRole: 'Nova Ring',
     cost: 75,
     upgradeCosts: [100, 180, 1080],
     baseDamage: 24,
@@ -202,7 +198,6 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   },
   sniper: {
     type: 'sniper',
-    shortRole: 'Armor Pierce',
     cost: 85,
     upgradeCosts: [115, 210, 1260],
     baseDamage: 62,
@@ -215,7 +210,6 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   },
   harpoon: {
     type: 'harpoon',
-    shortRole: 'Anti-Air Pin',
     cost: 80,
     upgradeCosts: [110, 200, 1150],
     baseDamage: 34,
@@ -242,59 +236,37 @@ export function isFlierWave(wave: number): boolean {
   return wave >= FIRST_FLIER_WAVE && (wave - 1) % 5 === 1;
 }
 
+/** The checkpoint tiles a route can have, in the order creeps visit them. */
+export const CHECKPOINT_KINDS = ['CP1', 'CP2', 'CP3', 'CP4', 'CP5'] as const;
+
 /** Map geometry. Map names and descriptions live in the World (game/worlds). */
 export interface MapLayoutDefinition {
   id: MapLayoutId;
   difficulty: string;
   start: Coord;
-  cp1: Coord;
-  cp2: Coord;
-  cp3: Coord;
+  /** Visited in order between Start and Exit; at most CHECKPOINT_KINDS.length of them. */
+  checkpoints: Coord[];
   exit: Coord;
   presetWalls: Coord[];
 }
 
 export const MAP_LAYOUTS: Record<MapLayoutId, MapLayoutDefinition> = {
+  // One board. The route zigzags through the middle (in at the left, out at the right,
+  // five checkpoints alternating top and bottom), so every leg crosses the centre band
+  // and one wall there turns the creeps four times over: easy to maze, hard to seal.
   crossroad: {
     id: 'crossroad',
     difficulty: 'Balanced',
-    start: { x: 1, y: 2 },
-    cp1: { x: 25, y: 2 },
-    cp2: { x: 2, y: 15 },
-    cp3: { x: 25, y: 15 },
+    start: { x: 1, y: 9 },
+    checkpoints: [
+      { x: 6, y: 2 },
+      { x: 10, y: 15 },
+      { x: 14, y: 2 },
+      { x: 18, y: 15 },
+      { x: 22, y: 2 },
+    ],
     exit: { x: 26, y: 9 },
     presetWalls: [],
-  },
-  twin_choke: {
-    id: 'twin_choke',
-    difficulty: 'Tactical',
-    start: { x: 0, y: 8 },
-    cp1: { x: 13, y: 1 },
-    cp2: { x: 13, y: 16 },
-    cp3: { x: 21, y: 8 },
-    exit: { x: 27, y: 8 },
-    presetWalls: [
-      { x: 8, y: 7 },
-      { x: 8, y: 8 },
-      { x: 8, y: 9 },
-      { x: 18, y: 7 },
-      { x: 18, y: 8 },
-      { x: 18, y: 9 },
-    ],
-  },
-  spiral_vault: {
-    id: 'spiral_vault',
-    difficulty: 'Master',
-    start: { x: 1, y: 1 },
-    cp1: { x: 26, y: 1 },
-    cp2: { x: 26, y: 16 },
-    cp3: { x: 1, y: 16 },
-    exit: { x: 14, y: 9 },
-    presetWalls: [
-      { x: 13, y: 7 },
-      { x: 14, y: 7 },
-      { x: 15, y: 7 },
-    ],
   },
 };
 

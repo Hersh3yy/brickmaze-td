@@ -148,7 +148,7 @@ const isPreBoss = computed(() => props.wave % 5 === 4);
         </div>
       </div>
       <p class="text-xs text-slate-400 mt-0.5">
-        Weapon: {{ towerView.def.shortRole }} · Ammo:
+        {{ world.text.towers[towerView.tower.type].role }} · Ammo:
         <span class="text-slate-200 font-medium">{{ towerView.mods.ammoLabel }}</span>
       </p>
     </div>

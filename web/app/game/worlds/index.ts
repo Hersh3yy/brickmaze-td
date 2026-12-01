@@ -14,7 +14,7 @@ export const WORLDS = {
 
 export type WorldId = keyof typeof WORLDS;
 export const WORLD_LIST = Object.keys(WORLDS) as WorldId[];
-export const DEFAULT_WORLD: WorldId = 'brick_lab';
+export const DEFAULT_WORLD: WorldId = 'lights_out';
 
 const STORAGE_KEY = 'brickmaze.world';
 

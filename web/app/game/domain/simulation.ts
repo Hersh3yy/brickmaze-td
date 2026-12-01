@@ -22,9 +22,12 @@ import {
   RALLY_MAX_BONUS,
   RALLY_TOUGHNESS_PER_KILL,
   TILE_SIZE,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   TOWER_DEFS,
   VANGUARD_SPEED_BONUS,
   WARDEN_REGEN_PER_SEC,
+  CHECKPOINT_KINDS,
   getWaveDefinition,
 } from './constants';
 import { walkRouteFor } from './pathfinding';
@@ -310,7 +313,7 @@ export function canBecomeElite(tower: Tower, towers: Tower[]): boolean {
  * checkpoints to the Exit. Those five tiles are fixed per map, so read them off the grid.
  */
 const flightPathCache = new WeakMap<GridCell[][], Coord[]>();
-const WAYPOINT_ORDER = ['START', 'CP1', 'CP2', 'CP3', 'EXIT'] as const;
+const WAYPOINT_ORDER = ['START', ...CHECKPOINT_KINDS, 'EXIT'] as const;
 
 export function flightPathFor(grid: GridCell[][]): Coord[] {
   let path = flightPathCache.get(grid);
@@ -1142,7 +1145,7 @@ export function stepSimulation(
     sim.projectiles.length = 0;
     const clearedWave = world.wave;
     world.gold += waveDef.clearBonus;
-    addBanner(432, 260, `Wave ${clearedWave} Cleared · +${waveDef.clearBonus}g`, '#34D399');
+    addBanner(CANVAS_WIDTH / 2, CANVAS_HEIGHT * 0.45, `Wave ${clearedWave} Cleared · +${waveDef.clearBonus}g`, '#34D399');
     events.waveCleared?.(clearedWave, waveDef.clearBonus, !world.endlessMode && clearedWave >= MAX_WAVES);
   }
 }

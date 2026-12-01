@@ -1,4 +1,4 @@
-import { GRID_COLS, GRID_ROWS, MAP_LAYOUTS } from './constants';
+import { CHECKPOINT_KINDS, GRID_COLS, GRID_ROWS, MAP_LAYOUTS } from './constants';
 import type { Coord, GridCell, MapLayoutId } from './types';
 
 export interface PathResult {
@@ -8,15 +8,10 @@ export interface PathResult {
   blockedSegment?: string;
 }
 
+const CHECKPOINT_SET: ReadonlySet<string> = new Set(CHECKPOINT_KINDS);
+
 export function isCellWalkable(cell: GridCell): boolean {
-  return (
-    cell.kind === 'OPEN' ||
-    cell.kind === 'START' ||
-    cell.kind === 'CP1' ||
-    cell.kind === 'CP2' ||
-    cell.kind === 'CP3' ||
-    cell.kind === 'EXIT'
-  );
+  return cell.kind === 'OPEN' || cell.kind === 'START' || cell.kind === 'EXIT' || CHECKPOINT_SET.has(cell.kind);
 }
 
 export function isBrickCell(cell: GridCell): boolean {
@@ -39,11 +34,11 @@ export function createInitialGrid(layoutId: MapLayoutId): GridCell[][] {
     grid.push(row);
   }
 
-  grid[layout.start.y][layout.start.x].kind = 'START';
-  grid[layout.cp1.y][layout.cp1.x].kind = 'CP1';
-  grid[layout.cp2.y][layout.cp2.x].kind = 'CP2';
-  grid[layout.cp3.y][layout.cp3.x].kind = 'CP3';
-  grid[layout.exit.y][layout.exit.x].kind = 'EXIT';
+  grid[layout.start.y]![layout.start.x]!.kind = 'START';
+  layout.checkpoints.forEach((cp, i) => {
+    grid[cp.y]![cp.x]!.kind = CHECKPOINT_KINDS[i]!;
+  });
+  grid[layout.exit.y]![layout.exit.x]!.kind = 'EXIT';
 
   for (const wall of layout.presetWalls) {
     if (grid[wall.y]?.[wall.x]?.kind === 'OPEN') {
@@ -124,9 +119,7 @@ export function computeMazePath(
   const layout = MAP_LAYOUTS[layoutId];
   const waypoints: { label: string; coord: Coord }[] = [
     { label: 'Start', coord: layout.start },
-    { label: 'CP 1', coord: layout.cp1 },
-    { label: 'CP 2', coord: layout.cp2 },
-    { label: 'CP 3', coord: layout.cp3 },
+    ...layout.checkpoints.map((coord, i) => ({ label: `CP ${i + 1}`, coord })),
     { label: 'Exit', coord: layout.exit },
   ];
 
@@ -332,10 +325,10 @@ export function walkRouteFor(grid: GridCell[][], path: Coord[], blockedCoord?: C
   if (cached) return cached;
   let route: Coord[] = [];
   if (path.length > 1) {
-    // The legs end where the tile path first reaches CP1, then CP2, then CP3. (A checkpoint
+    // The legs end where the tile path first reaches each checkpoint in turn. (A checkpoint
     // tile that merely lies on the way to another one is walked over like open floor.)
     const ends: number[] = [];
-    const order = ['CP1', 'CP2', 'CP3'];
+    const order: readonly string[] = CHECKPOINT_KINDS;
     for (let i = 1; i < path.length - 1 && ends.length < order.length; i++) {
       if (grid[path[i]!.y]?.[path[i]!.x]?.kind === order[ends.length]) ends.push(i);
     }

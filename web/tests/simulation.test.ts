@@ -74,12 +74,13 @@ describe('combat simulation', () => {
 
   it('accounts for every creep: killed or leaked, with matching gold', () => {
     const grid = createInitialGrid('crossroad')
-    const start = computeMazePath(grid, 'crossroad').path[4]!
-    // Put a red brick on an open tile right beside the early path and mount a Repeater on it.
-    const spot = [
-      { x: start.x, y: start.y + 1 },
-      { x: start.x, y: start.y - 1 },
-    ].find((c) => grid[c.y]?.[c.x]?.kind === 'OPEN')!
+    // Put a red brick on an open tile right beside the first stretch creeps walk (they
+    // cut straight across open floor, not along the tile path) and mount a Repeater on it.
+    const route = walkRouteFor(grid, computeMazePath(grid, 'crossroad').path)
+    const [a, b] = [route[0]!, route[1]!]
+    const share = 4 / Math.hypot(b.x - a.x, b.y - a.y)
+    const spot = { x: Math.round(a.x + (b.x - a.x) * share) + 1, y: Math.round(a.y + (b.y - a.y) * share) }
+    expect(grid[spot.y]![spot.x]!.kind).toBe('OPEN')
     grid[spot.y]![spot.x] = { x: spot.x, y: spot.y, kind: 'ACTIVE_BRICK', color: 'red' }
 
     const def = getWaveDefinition(1, 'standard')
@@ -99,7 +100,13 @@ describe('fresh targeting', () => {
   function fireOnce(targeting: 'first' | 'fresh') {
     const grid = createInitialGrid('crossroad')
     const path = computeMazePath(grid, 'crossroad').path
-    const spot = { x: path[6]!.x, y: path[6]!.y + 1 }
+    // An open tile beside path[6] that is not itself on the path.
+    const spot = [
+      { x: path[6]!.x, y: path[6]!.y + 1 },
+      { x: path[6]!.x, y: path[6]!.y - 1 },
+      { x: path[6]!.x + 1, y: path[6]!.y },
+      { x: path[6]!.x - 1, y: path[6]!.y },
+    ].find((c) => grid[c.y]?.[c.x]?.kind === 'OPEN' && !path.some((p) => p.x === c.x && p.y === c.y))!
     grid[spot.y]![spot.x] = { x: spot.x, y: spot.y, kind: 'ACTIVE_BRICK', color: 'green' }
 
     const sim = createSimState(path.length)
@@ -302,7 +309,7 @@ describe('fliers, Arcane and the Harpoon', () => {
     expect(getWaveDefinition(7).modifier).toBeUndefined() // no heroes on flier waves
     const grid = createInitialGrid('crossroad')
     const flight = flightPathFor(grid)
-    expect(flight.length).toBe(5) // Start, CP1, CP2, CP3, Exit
+    expect(flight.length).toBe(7) // Start, five checkpoints, Exit
   })
 
   it('cannons cannot hit fliers', () => {
@@ -337,7 +344,7 @@ describe('fliers, Arcane and the Harpoon', () => {
     const path = computeMazePath(grid, 'crossroad')
     expect(path.valid).toBe(true)
     const route = walkRouteFor(grid, path.path)
-    expect(route.length).toBeGreaterThan(5)
+    expect(route.length).toBeGreaterThan(7)
     // Sample every stretch finely: each point keeps clear of the wall column.
     for (let i = 1; i < route.length; i++) {
       const a = route[i - 1]!

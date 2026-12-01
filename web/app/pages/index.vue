@@ -1,22 +1,8 @@
 <script setup lang="ts">
 import { ChevronDown, Lock, Play, User } from '@lucide/vue';
-import {
-  BOARD_THEMES,
-  BRICK_COLOR_LIST,
-  DIFFICULTY_DEFS,
-  DIFFICULTY_LIST,
-  GRID_COLS,
-  GRID_ROWS,
-  MAP_LAYOUTS,
-  getProfilePerks,
-  getXpForNextLevel,
-} from '~/game/domain/constants';
-import type { BoardThemeId, DifficultyId, MapLayoutId } from '~/game/domain/types';
+import { BOARD_THEMES, DIFFICULTY_DEFS, DIFFICULTY_LIST, getXpForNextLevel } from '~/game/domain/constants';
+import type { BoardThemeId, DifficultyId } from '~/game/domain/types';
 import { WORLDS, WORLD_LIST, setWorld, type WorldId } from '~/game/worlds';
-
-// Lobby art lives in public/images. Until those files exist the onError fallbacks show.
-const HERO_IMAGE = '/images/brickmaze_hero.jpg';
-const EMBLEM_IMAGE = '/images/brickmaze_emblem.jpg';
 
 const {
   profile,
@@ -30,25 +16,20 @@ const {
 const { selectedMap, selectedDifficulty } = useMatchSetup();
 
 const profileOpen = ref(false);
-const heroImgFailed = ref(false);
-const emblemFailed = ref(false);
 
 const nextXp = computed(() => getXpForNextLevel(profile.value.level));
-const perks = computed(() => getProfilePerks(profile.value.level));
 const activeDiff = computed(() => DIFFICULTY_DEFS[selectedDifficulty.value]);
 
-const mapIds = Object.keys(MAP_LAYOUTS) as MapLayoutId[];
 const themeIds = Object.keys(BOARD_THEMES) as BoardThemeId[];
 
 const world = useWorld();
-const towerNames = computed(() => {
-  const t = world.value.text.towers;
-  return [t.repeater.name, t.cannon.name, t.pulse.name, t.sniper.name];
-});
-const elementNames = computed(() => {
-  const e = world.value.text.elements;
-  return [e.yellow.elementName, e.red.elementName, e.green.elementName];
-});
+
+/** The whole game in three steps, shown small under the Start button. */
+const HOW_TO_PLAY = [
+  { title: 'Place four bricks', text: 'Keep one. The other three turn into walls.' },
+  { title: 'Put a toy on it', text: "The brick's colour becomes its ammo." },
+  { title: 'Send the wave', text: 'Walls bend the route. A longer route means more shots.' },
+];
 
 function worldButtonClass(id: WorldId): string {
   return [
@@ -62,23 +43,14 @@ function worldButtonClass(id: WorldId): string {
 function difficultyButtonClass(diffId: DifficultyId): string {
   const active = selectedDifficulty.value === diffId;
   return [
-    'min-h-[40px] px-2 py-2 rounded text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer',
+    'min-h-[48px] px-2 py-2.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer border',
     active
       ? diffId === 'brutal'
-        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/60'
+        ? 'bg-rose-500/25 text-rose-100 border-rose-400/70'
         : diffId === 'hard'
-          ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
-          : 'bg-[#283548] text-white border border-amber-400/70'
-      : 'text-slate-400 hover:text-slate-200 border border-transparent',
-  ].join(' ');
-}
-
-function mapButtonClass(id: MapLayoutId): string {
-  return [
-    'w-full text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors cursor-pointer',
-    selectedMap.value === id
-      ? 'bg-[#283548] border-amber-400 text-slate-100'
-      : 'bg-[#171E28] border-[#2C384B] text-slate-300 hover:bg-[#1F2937]',
+          ? 'bg-amber-500/25 text-amber-100 border-amber-400/70'
+          : 'bg-emerald-500/20 text-emerald-100 border-emerald-400/70'
+      : 'text-slate-300 hover:text-white border-transparent hover:bg-white/5',
   ].join(' ');
 }
 
@@ -114,182 +86,94 @@ onMounted(() => {
 </script>
 
 <template>
-  <LobbyShellTemplate>
-    <template #header>
-      <header class="flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 py-3.5 sm:py-4 bg-[#1C2430] border-b border-[#2D3A4D]">
-        <div class="flex items-center gap-3 shrink-0">
-          <img
-            v-if="!emblemFailed"
-            :src="EMBLEM_IMAGE"
-            alt="BrickMaze TD emblem"
-            referrerpolicy="no-referrer"
-            class="w-8 h-8 rounded-[4px] object-cover border border-[#3B4C65] pixel-canvas shrink-0"
-            @error="emblemFailed = true"
-          />
-          <div
-            v-else
-            class="w-8 h-8 rounded-[4px] bg-amber-500/20 border border-amber-400/50 flex items-center justify-center font-mono text-xs font-bold text-amber-300 shrink-0"
-          >
-            BM
-          </div>
-          <span class="font-display text-lg font-bold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
-            BrickMaze TD
-          </span>
-        </div>
+  <div class="relative min-h-[100dvh] flex flex-col bg-[#0E1218] text-slate-100 overflow-hidden">
+    <!-- A match playing itself, blurred: atmosphere only -->
+    <LobbyDemoBackdrop :theme-id="profile.selectedTheme" />
 
-        <nav class="hidden md:flex items-center gap-5 text-sm text-slate-300">
-          <span class="whitespace-nowrap shrink-0">
-            {{ profile.displayName }} · Rank {{ profile.level }}
-          </span>
-          <span aria-hidden="true" class="text-slate-600">
-            ·
-          </span>
-          <span class="font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap shrink-0">
-            Best Wave {{ profile.stats.highestWave }}
-          </span>
-        </nav>
-
-        <div class="flex items-center gap-3 shrink-0">
-          <TactileButton variant="secondary" size="sm" @click="profileOpen = true">
-            <User class="w-3.5 h-3.5" />
-            <span>Profile &amp; Code</span>
-          </TactileButton>
-        </div>
-      </header>
-    </template>
-
-    <template #hero-visual>
-      <div class="flex flex-col h-full rounded-lg overflow-hidden bg-[#1D2531] border border-[#2F3D51]">
-        <div class="relative flex-1 min-h-[220px] sm:min-h-[280px] bg-[#12171E] overflow-hidden">
-          <img
-            v-if="!heroImgFailed"
-            :src="HERO_IMAGE"
-            alt="Top-down pixel art plastic brick tower defense maze diorama"
-            referrerpolicy="no-referrer"
-            class="w-full h-full object-cover"
-            @error="heroImgFailed = true"
-          />
-          <div
-            v-else
-            aria-hidden="true"
-            class="w-full h-full bg-gradient-to-br from-[#1D2531] to-[#11161D] bg-[length:28px_28px] [background-image:linear-gradient(rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.06)_1px,transparent_1px)]"
-          />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#161B22] via-[#161B22]/45 to-transparent" />
-          <div class="absolute bottom-0 inset-x-0 p-4 sm:p-6 space-y-2">
-            <h1
-              class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white max-w-xl"
-              style="text-wrap: balance"
-            >
-              Weapons on Top. Elemental Bricks Underneath.
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-200 max-w-xl leading-relaxed">
-              Draft 4 elemental bricks each turn to build your maze. Mount a {{ towerNames.join(', ') }}—and watch the brick color turn their ammo into {{ elementNames[0] }}, {{ elementNames[1] }}, or {{ elementNames[2] }}.
-            </p>
-          </div>
-        </div>
-
-        <div class="px-6 py-4 bg-[#1A212C] border-t border-[#2D3A4D] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="space-y-1.5 flex-1 max-w-sm">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-slate-200">Rank {{ profile.level }}</span>
-              <span class="font-mono text-slate-400 tabular-nums">
-                {{ profile.xp }} / {{ nextXp }} XP
-              </span>
-            </div>
-            <ProgressTrackBar
-              :value="profile.xp"
-              :max="nextXp"
-              fill-class="bg-amber-400"
-              height-class="h-1.5"
-              ariaLabel="Profile rank progress"
-            />
-          </div>
-          <div class="text-xs text-slate-400">
-            Perks: <span class="text-emerald-300 font-medium">{{ perks.perkSummary.join(' · ') }}</span>
-          </div>
-        </div>
+    <header class="relative z-10 flex items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
+      <span class="font-display text-base font-bold tracking-tight text-slate-200 whitespace-nowrap">
+        BrickMaze TD
+      </span>
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap">
+          Rank {{ profile.level }} · {{ profile.xp }}/{{ nextXp }} XP · Best wave {{ profile.stats.highestWave }}
+        </span>
+        <TactileButton variant="ghost" size="sm" @click="profileOpen = true">
+          <User class="w-3.5 h-3.5" />
+          <span>Profile</span>
+        </TactileButton>
       </div>
-    </template>
+    </header>
 
-    <template #setup-panel>
-      <div class="flex flex-col justify-between h-full rounded-lg bg-[#1D2531] border border-[#2F3D51] p-4 sm:p-6 space-y-5">
-        <div class="space-y-5">
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-5 pb-10 gap-8 sm:gap-10">
+      <div class="text-center space-y-3 max-w-xl">
+        <h1 class="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-white" style="text-wrap: balance">
+          {{ world.name }}
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed" style="text-wrap: balance">
+          {{ world.tagline }}
+        </p>
+      </div>
+
+      <!-- The one decision: how hard. Then go. -->
+      <div class="w-full max-w-sm space-y-3">
+        <div
+          class="grid grid-cols-3 gap-1.5 p-1.5 rounded-lg bg-[#141A22]/85 border border-[#2C384B] backdrop-blur-sm"
+          role="group"
+          aria-label="Difficulty"
+        >
+          <button
+            v-for="diffId in DIFFICULTY_LIST"
+            :key="diffId"
+            type="button"
+            :aria-pressed="selectedDifficulty === diffId"
+            :class="difficultyButtonClass(diffId)"
+            @click="selectedDifficulty = diffId"
+          >
+            {{ DIFFICULTY_DEFS[diffId].label }}
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 text-center min-h-[1rem]">{{ activeDiff.tagline }}</p>
+        <TactileButton variant="primary" size="lg" full-width class="!py-3.5 !text-base" @click="startMatch">
+          <Play class="w-4 h-4 fill-current" />
+          <span>Start</span>
+        </TactileButton>
+      </div>
+
+      <ol class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 w-full max-w-3xl">
+        <li v-for="(step, i) in HOW_TO_PLAY" :key="step.title" class="flex sm:flex-col items-start gap-3 sm:gap-1.5">
+          <span class="font-mono text-xs text-amber-300/90 tabular-nums shrink-0 pt-0.5 sm:pt-0">0{{ i + 1 }}</span>
+          <span>
+            <span class="block text-sm font-semibold text-slate-100">{{ step.title }}</span>
+            <span class="block text-xs text-slate-400 leading-relaxed">{{ step.text }}</span>
+          </span>
+        </li>
+      </ol>
+
+      <!-- Looks only, folded away: nothing here changes the rules -->
+      <details class="group w-full max-w-sm">
+        <summary
+          class="flex items-center justify-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden min-h-[40px] text-xs text-slate-400 hover:text-slate-200"
+        >
+          <span>Looks: {{ world.name }} · {{ world.boards[profile.selectedTheme].name }}</span>
+          <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div class="mt-2 p-4 rounded-lg bg-[#141A22]/90 border border-[#2C384B] backdrop-blur-sm space-y-4">
           <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-slate-100">01. Difficulty</h2>
-              <span class="font-mono text-[11px] text-emerald-300 tabular-nums">
-                {{ Math.round(activeDiff.xpMult * 100) }}% XP
-              </span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 p-1 bg-[#141A22] border border-[#2C384B] rounded-md">
-              <button
-                v-for="diffId in DIFFICULTY_LIST"
-                :key="diffId"
-                type="button"
-                :class="difficultyButtonClass(diffId)"
-                @click="selectedDifficulty = diffId"
-              >
-                {{ DIFFICULTY_DEFS[diffId].label }}
-              </button>
-            </div>
-            <p class="text-xs text-slate-400">{{ activeDiff.tagline }}</p>
+            <h2 class="text-xs font-bold text-slate-200">World</h2>
+            <button
+              v-for="id in WORLD_LIST"
+              :key="id"
+              type="button"
+              :class="worldButtonClass(id)"
+              @click="setWorld(id)"
+            >
+              <span class="block text-sm font-semibold">{{ WORLDS[id].name }}</span>
+              <span class="block text-xs text-slate-400 mt-0.5 leading-snug">{{ WORLDS[id].tagline }}</span>
+            </button>
           </div>
-
-          <div class="space-y-2 pt-2 border-t border-[#2C384B]">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-slate-100">02. Map</h2>
-              <span class="text-xs text-slate-400">{{ GRID_COLS }}×{{ GRID_ROWS }} · 30 Waves</span>
-            </div>
-            <div class="space-y-2">
-              <button
-                v-for="id in mapIds"
-                :key="id"
-                type="button"
-                :class="mapButtonClass(id)"
-                @click="selectedMap = id"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-sm font-semibold">{{ world.text.maps[id].name }}</span>
-                  <span class="font-mono text-[11px] text-amber-300">{{ MAP_LAYOUTS[id].difficulty }}</span>
-                </div>
-                <p class="text-xs text-slate-400 mt-0.5 leading-snug">{{ world.text.maps[id].description }}</p>
-              </button>
-            </div>
-          </div>
-
-          <!-- Looks only: folded so Start stays in view -->
-          <details class="group pt-2 border-t border-[#2C384B]">
-            <summary class="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden min-h-[40px]">
-              <span class="text-sm font-bold text-slate-100">03. Looks</span>
-              <span class="flex items-center gap-1.5 text-xs text-slate-400">
-                {{ world.name }} · {{ world.boards[profile.selectedTheme].name }}
-                <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-              </span>
-            </summary>
-          <div class="space-y-2 pt-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-slate-100">World</h3>
-              <span class="text-xs text-slate-400">Cosmetic · same rules</span>
-            </div>
-            <div class="space-y-2">
-              <button
-                v-for="id in WORLD_LIST"
-                :key="id"
-                type="button"
-                :class="worldButtonClass(id)"
-                @click="setWorld(id)"
-              >
-                <span class="block text-sm font-semibold">{{ WORLDS[id].name }}</span>
-                <span class="block text-xs text-slate-400 mt-0.5 leading-snug">{{ WORLDS[id].tagline }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-2 pt-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-slate-100">Board</h3>
-              <span class="text-xs text-slate-400">Cosmetic</span>
-            </div>
+          <div class="space-y-2">
+            <h2 class="text-xs font-bold text-slate-200">Board</h2>
             <div class="grid grid-cols-2 gap-2">
               <button
                 v-for="themeId in themeIds"
@@ -316,60 +200,18 @@ onMounted(() => {
               </button>
             </div>
           </div>
-          </details>
         </div>
-        <!-- Phones: the button sticks to the bottom of the screen while scrolling -->
-        <div
-          class="sticky bottom-0 -mx-4 sm:mx-0 px-4 sm:px-0 py-3 sm:py-0 sm:pt-2 bg-[#1D2531]/95 sm:bg-transparent border-t border-[#2C384B] sm:border-0 lg:static"
-        >
-          <TactileButton variant="primary" size="lg" full-width @click="startMatch">
-            <Play class="w-4 h-4 fill-current" />
-            <span>Start {{ activeDiff.label }} Match</span>
-          </TactileButton>
-        </div>
-      </div>
-    </template>
+      </details>
+    </main>
 
-    <template #footer-rules>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="space-y-1.5">
-          <h3 class="text-sm font-bold text-slate-100">01. Towers = Weapon Types</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            {{ towerNames[0] }} (rapid fire), {{ towerNames[1] }} (arcing blast), {{ towerNames[2] }} (360° shockwave), and {{ towerNames[3] }} (pierces armor). Move any weapon freely between waves.
-          </p>
-        </div>
-        <div class="space-y-1.5">
-          <h3 class="text-sm font-bold text-slate-100">02. Bricks = Projectile Ammo</h3>
-          <div class="space-y-1.5">
-            <div
-              v-for="c in BRICK_COLOR_LIST"
-              :key="c"
-              class="inline-flex items-center gap-2 text-xs text-slate-300 mr-4"
-            >
-              <BrickColorGlyph :color="c" size="sm" />
-              <span>{{ world.text.elements[c].bonusShort }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="space-y-1.5">
-          <h3 class="text-sm font-bold text-slate-100">03. Replant &amp; Zoom</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            Replant new bricks directly over empty gray walls so you never run out of room, and zoom in up to 225% to watch the pixel-art combat up close.
-          </p>
-        </div>
-      </div>
-    </template>
-
-    <template #modal>
-      <ProfileTransferModal
-        v-if="profileOpen"
-        :profile="profile"
-        :transfer-code="transferCode"
-        :import-code="importCode"
-        @close="profileOpen = false"
-        @update-display-name="updateDisplayName"
-        @reset-profile="resetProfile"
-      />
-    </template>
-  </LobbyShellTemplate>
+    <ProfileTransferModal
+      v-if="profileOpen"
+      :profile="profile"
+      :transfer-code="transferCode"
+      :import-code="importCode"
+      @close="profileOpen = false"
+      @update-display-name="updateDisplayName"
+      @reset-profile="resetProfile"
+    />
+  </div>
 </template>
