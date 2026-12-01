@@ -5,6 +5,8 @@ import {
   BRICK_COLOR_LIST,
   DIFFICULTY_DEFS,
   DIFFICULTY_LIST,
+  GRID_COLS,
+  GRID_ROWS,
   MAP_LAYOUTS,
   getProfilePerks,
   getXpForNextLevel,
@@ -236,7 +238,7 @@ onMounted(() => {
           <div class="space-y-2 pt-2 border-t border-[#2C384B]">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold text-slate-100">02. Map</h2>
-              <span class="text-xs text-slate-400">24×16 · 30 Waves</span>
+              <span class="text-xs text-slate-400">{{ GRID_COLS }}×{{ GRID_ROWS }} · 30 Waves</span>
             </div>
             <div class="space-y-2">
               <button

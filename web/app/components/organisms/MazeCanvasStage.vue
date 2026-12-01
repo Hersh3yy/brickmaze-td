@@ -460,7 +460,8 @@ const bossBar = computed(
     <div class="flex-1 min-h-0 flex items-start justify-center p-1.5 sm:p-2.5 overflow-hidden">
       <div
         ref="wrapperRef"
-        class="relative max-w-full max-h-full aspect-[24/16] w-full flex items-center justify-center"
+        class="relative max-w-full max-h-full w-full flex items-center justify-center"
+        :style="{ aspectRatio: `${GRID_COLS} / ${GRID_ROWS}` }"
       >
         <canvas
           ref="canvasRef"

@@ -31,7 +31,7 @@ import type {
 import { computeTileModifiers } from '../domain/synergy';
 import { activeWorld } from '../worlds';
 import type { BoardLook } from '../worlds/types';
-import { spriteAtlas, VOXEL_TOWER_DIRS } from './spriteAtlas';
+import { spriteAtlas, VOXEL_CREEP_DIRS, VOXEL_TOWER_DIRS } from './spriteAtlas';
 
 export interface CameraView {
   zoom: number; // 1.0 .. 2.2
@@ -769,7 +769,7 @@ function warmVoxelSprites(frame: RenderFrameInput, key: number, budgetMs = 3) {
   }
   for (const hero of [undefined, 'vanguard', 'warden'] as const) {
     for (const trait of hero ? (['normal'] as const) : CREEP_TRAITS) {
-      for (let d = 0; d < 4; d++) {
+      for (let d = 0; d < VOXEL_CREEP_DIRS; d++) {
         spriteAtlas.getVoxelCreep(trait, hero, d, 0);
         spriteAtlas.getVoxelCreep(trait, hero, d, 1);
         if (spent()) return;
@@ -779,20 +779,35 @@ function warmVoxelSprites(frame: RenderFrameInput, key: number, budgetMs = 3) {
   voxelWarmKey = key;
 }
 
-/** Last walking direction (0 right, 1 down, 2 left, 3 up) per creep, kept while it pauses. */
+/** Last facing direction per creep (see creepDir), kept while it pauses. */
 const creepDirs = new WeakMap<Creep, number>();
 
-/** Which of four directions a 3D creep faces, from the waypoint it is walking to. */
-function creepDir4(creep: Creep): number {
-  const target = creep.path[creep.pathIndex];
-  if (target) {
-    const dx = target.x * TILE_SIZE + TILE_SIZE / 2 - creep.x;
-    const dy = target.y * TILE_SIZE + TILE_SIZE / 2 - creep.y;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-      creepDirs.set(creep, Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3);
+/**
+ * Which of the baked directions a 3D creep faces (0 = right, clockwise): the way it is
+ * moving, or the way to its next stop while it has not moved yet. It only switches once
+ * the creep has clearly turned past the halfway point, so it never flickers between two.
+ */
+function creepDir(creep: Creep): number {
+  const slice = (Math.PI * 2) / VOXEL_CREEP_DIRS;
+  let angle = creep.heading;
+  if (angle === undefined) {
+    const target = creep.path[creep.pathIndex];
+    if (target) {
+      const dx = target.x * TILE_SIZE + TILE_SIZE / 2 - creep.x;
+      const dy = target.y * TILE_SIZE + TILE_SIZE / 2 - creep.y;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) angle = Math.atan2(dy, dx);
     }
   }
-  return creepDirs.get(creep) ?? 0;
+  const last = creepDirs.get(creep);
+  if (angle === undefined) return last ?? 0;
+  if (last !== undefined) {
+    let off = angle - last * slice;
+    off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2;
+    if (Math.abs(off) < slice * 0.62) return last;
+  }
+  const dir = ((Math.round(angle / slice) % VOXEL_CREEP_DIRS) + VOXEL_CREEP_DIRS) % VOXEL_CREEP_DIRS;
+  creepDirs.set(creep, dir);
+  return dir;
 }
 
 /** Side-view creeps face their walking direction; on vertical legs they keep the last one. */
@@ -842,6 +857,9 @@ interface CreepTrack {
   boss: boolean;
   blit: CreepBlit | null;
 }
+
+/** Rounding of the drawn route's corners, about the arc a creep turns along. */
+const ROUTE_CORNER_RADIUS = 9;
 
 const creepTracks = new Map<string, CreepTrack>();
 const corpses: { blit: CreepBlit; born: number; boss: boolean }[] = [];
@@ -1019,7 +1037,7 @@ function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep, nowSec: number) 
   const track = trackCreep(creep, nowSec);
   const frameIdx: 0 | 1 = Math.floor(creep.animTime * 6) % 2 === 0 ? 0 : 1;
   const voxel = spriteAtlas.hasVoxels()
-    ? spriteAtlas.getVoxelCreep(creep.trait, creep.hero, creepDir4(creep), frameIdx)
+    ? spriteAtlas.getVoxelCreep(creep.trait, creep.hero, creepDir(creep), frameIdx)
     : null;
   const sprite = voxel
     ? voxel.canvas
@@ -1074,7 +1092,9 @@ function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep, nowSec: number) 
   // Blit the creep: a voxel sprite stands on its ground point; a pixel sprite is centred.
   const spriteLeft = Math.round(x - drawW / 2);
   const spriteTop = (voxel ? Math.round(y + 5 - drawH) : Math.round(y - drawH / 2)) - lift;
-  const walksLeft = voxel ? creepDir4(creep) === 2 : spriteAtlas.creepsFaceSideways() && creepWalksLeft(creep);
+  const walksLeft = voxel
+    ? Math.cos((creepDir(creep) * Math.PI * 2) / VOXEL_CREEP_DIRS) < -0.3
+    : spriteAtlas.creepsFaceSideways() && creepWalksLeft(creep);
   const blit: CreepBlit = track.blit ?? (track.blit = {} as CreepBlit);
   blit.sprite = sprite;
   blit.native = !!voxel;
@@ -1320,12 +1340,14 @@ export function renderArenaFrame(ctx: CanvasRenderingContext2D, frame: RenderFra
     ctx.setLineDash([6, 6]);
     ctx.lineDashOffset = -dashOffset;
     ctx.beginPath();
-    coords.forEach((c, idx) => {
-      const rx = c.x * TILE_SIZE + TILE_SIZE / 2;
-      const ry = c.y * TILE_SIZE + TILE_SIZE / 2;
-      if (idx === 0) ctx.moveTo(rx, ry);
-      else ctx.lineTo(rx, ry);
-    });
+    // The route is the one creeps walk: straight lines between corners, corners rounded.
+    const px = (i: number) => coords[i]!.x * TILE_SIZE + TILE_SIZE / 2;
+    const py = (i: number) => coords[i]!.y * TILE_SIZE + TILE_SIZE / 2;
+    ctx.moveTo(px(0), py(0));
+    for (let i = 1; i < coords.length - 1; i++) {
+      ctx.arcTo(px(i), py(i), px(i + 1), py(i + 1), ROUTE_CORNER_RADIUS);
+    }
+    ctx.lineTo(px(coords.length - 1), py(coords.length - 1));
     ctx.stroke();
     ctx.restore();
   };

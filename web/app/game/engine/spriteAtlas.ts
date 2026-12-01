@@ -44,8 +44,9 @@ function addTrim(canvas: HTMLCanvasElement, hex: string) {
   ctx.putImageData(new ImageData(out, w, h), 0, 0);
 }
 
-/** Tower aim directions baked per model; creeps get four walking directions. */
+/** Tower aim directions baked per model; creeps get eight walking directions. */
 export const VOXEL_TOWER_DIRS = 16;
+export const VOXEL_CREEP_DIRS = 8;
 const OUTLINE_INK: [number, number, number] = [20, 18, 22];
 
 /**
@@ -225,14 +226,15 @@ class PixelSpriteAtlas {
     return this.bakeVoxel(`t:${type}:${element}:${d}:e`, `t:${type}:e`, build, 0, angle, element);
   }
 
-  /** A creep or escort hero baked walking right (0), down (1), left (2) or up (3). */
+  /** A creep or escort hero baked walking in one of VOXEL_CREEP_DIRS directions (0 = right, clockwise). */
   public getVoxelCreep(trait: CreepTrait, hero: HeroRole | undefined, dir: number, frame: 0 | 1): VoxelSprite | null {
     const set = this.world().sprites.voxels;
     if (!set) return null;
     const heroBuild = hero ? set.heroes?.[hero] : undefined;
     const name = heroBuild ? `h:${hero}` : `c:${trait}`;
     const build = heroBuild ?? set.creeps[trait];
-    return this.bakeVoxel(`${name}:${dir}:${frame}`, `${name}:${frame}`, build, frame, (dir * Math.PI) / 2, 'kinetic');
+    const d = ((dir % VOXEL_CREEP_DIRS) + VOXEL_CREEP_DIRS) % VOXEL_CREEP_DIRS;
+    return this.bakeVoxel(`${name}:${d}:${frame}`, `${name}:${frame}`, build, frame, (d * Math.PI * 2) / VOXEL_CREEP_DIRS, 'kinetic');
   }
 
   private bakeVoxel(

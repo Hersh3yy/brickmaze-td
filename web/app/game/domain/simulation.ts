@@ -27,6 +27,7 @@ import {
   WARDEN_REGEN_PER_SEC,
   getWaveDefinition,
 } from './constants';
+import { walkRouteFor } from './pathfinding';
 import { computeTileModifiers } from './synergy';
 import type {
   BeamEffect,
@@ -190,10 +191,10 @@ function separateCreeps(creeps: Creep[], dt: number): void {
     const a = creeps[i]!;
     if (a.hp <= 0) continue;
     const aAir = a.trait === 'flier';
-    // Sideways for a: the normal of its heading towards its next path tile.
+    // Sideways for a: the normal of the way it is moving (or of the way to its next stop).
     const next = a.path[a.pathIndex];
-    let hx = next ? next.x * TILE_SIZE + TILE_SIZE / 2 - a.x : 1;
-    let hy = next ? next.y * TILE_SIZE + TILE_SIZE / 2 - a.y : 0;
+    let hx = a.heading !== undefined ? Math.cos(a.heading) : next ? next.x * TILE_SIZE + TILE_SIZE / 2 - a.x : 1;
+    let hy = a.heading !== undefined ? Math.sin(a.heading) : next ? next.y * TILE_SIZE + TILE_SIZE / 2 - a.y : 0;
     const hl = Math.hypot(hx, hy) || 1;
     hx /= hl;
     hy /= hl;
@@ -327,10 +328,37 @@ export function flightPathFor(grid: GridCell[][]): Coord[] {
   return path;
 }
 
-/** Share of its route a creep has covered, so ground creeps and fliers rank fairly. */
+/** Distance along a route up to each of its stops, in tiles; worked out once per route. */
+const routeLengths = new WeakMap<Coord[], number[]>();
+
+/**
+ * Share of its route a creep has covered, by distance, so ground creeps and fliers rank
+ * fairly however long the stretches between their stops are.
+ */
 function routeProgress(c: Creep): number {
-  return c.pathIndex / Math.max(1, c.path.length);
+  let upTo = routeLengths.get(c.path);
+  if (!upTo) {
+    upTo = [0];
+    for (let i = 1; i < c.path.length; i++) {
+      upTo.push(upTo[i - 1]! + Math.hypot(c.path[i]!.x - c.path[i - 1]!.x, c.path[i]!.y - c.path[i - 1]!.y));
+    }
+    routeLengths.set(c.path, upTo);
+  }
+  const total = upTo[upTo.length - 1] || 1;
+  const next = c.path[c.pathIndex];
+  if (!next) return 1;
+  const left =
+    Math.hypot(next.x * TILE_SIZE + TILE_SIZE / 2 - c.x, next.y * TILE_SIZE + TILE_SIZE / 2 - c.y) / TILE_SIZE;
+  return Math.max(0, upTo[c.pathIndex]! - left) / total;
 }
+
+// --- Creep movement -----------------------------------------------------------
+/** A corner counts as reached this close to its centre, so creeps round it off. */
+const TURN_ARRIVE = TILE_SIZE * 0.3;
+/** Creeps turn along an arc of this radius instead of snapping to a new direction. */
+const TURN_RADIUS = TILE_SIZE * 0.22;
+/** Movement is advanced in steps of at most this many px, so arcs stay smooth at any game speed. */
+const TURN_STEP = 3;
 
 /** Default targeting for a tower on (x, y): venom-loaded towers spread their debuff. */
 export function defaultTargetingFor(grid: GridCell[][], x: number, y: number): TargetingMode {
@@ -621,7 +649,11 @@ export function stepSimulation(
         trait: waveDef.trait,
         x: startTile.x * TILE_SIZE + TILE_SIZE / 2,
         y: startTile.y * TILE_SIZE + TILE_SIZE / 2,
-        path: waveDef.trait === 'flier' ? flightPathFor(world.grid).slice() : world.path.slice(),
+        // Ground creeps walk the maze path pulled tight (straight lines corner to corner).
+        path:
+          waveDef.trait === 'flier'
+            ? flightPathFor(world.grid).slice()
+            : walkRouteFor(world.grid, world.path).slice(),
         pathIndex: 1,
         hp,
         maxHp: hp,
@@ -718,17 +750,37 @@ export function stepSimulation(
       const dx = tx - c.x;
       const dy = ty - c.y;
       const dist = Math.hypot(dx, dy);
+      const isExit = c.pathIndex === c.path.length - 1;
 
-      if (dist <= remaining) {
+      // A corner is rounded off: the creep heads for the next stop a little before it
+      // reaches this one. Only the exit has to be reached exactly.
+      if (!isExit && dist <= TURN_ARRIVE) {
+        c.pathIndex += 1;
+        continue;
+      }
+      const step = Math.min(remaining, TURN_STEP);
+      if (isExit && dist <= step) {
         c.x = tx;
         c.y = ty;
         remaining -= dist;
         c.pathIndex += 1;
-      } else {
-        c.x += (dx / dist) * remaining;
-        c.y += (dy / dist) * remaining;
-        remaining = 0;
+        continue;
       }
+
+      // Steer: turn towards the stop along an arc. Close to the stop, turn as hard as
+      // needed, so a creep can never circle a stop that sits inside its turning circle.
+      const want = Math.atan2(dy, dx);
+      if (c.heading === undefined) c.heading = want;
+      let diff = want - c.heading;
+      if (diff > Math.PI) diff -= Math.PI * 2;
+      else if (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = dist < TURN_RADIUS * 2.2 ? Math.PI : step / TURN_RADIUS;
+      c.heading += Math.max(-maxTurn, Math.min(maxTurn, diff));
+      if (c.heading > Math.PI) c.heading -= Math.PI * 2;
+      else if (c.heading < -Math.PI) c.heading += Math.PI * 2;
+      c.x += Math.cos(c.heading) * step;
+      c.y += Math.sin(c.heading) * step;
+      remaining -= step;
     }
 
     if (c.pathIndex >= c.path.length) {

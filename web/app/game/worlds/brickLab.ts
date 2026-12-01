@@ -540,7 +540,7 @@ export const brickLab: WorldDefinition = {
     maps: {
       crossroad: {
         name: 'Classic Crossroad',
-        description: 'Wide 24×16 baseplate built for sweeping multi-pass spirals.',
+        description: 'Wide open baseplate built for sweeping multi-pass spirals.',
       },
       twin_choke: {
         name: 'Twin Choke',

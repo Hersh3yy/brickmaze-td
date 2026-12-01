@@ -11,11 +11,11 @@ import type {
   WaveModifier,
 } from './types';
 
-export const GRID_COLS = 24;
-export const GRID_ROWS = 16;
+export const GRID_COLS = 28;
+export const GRID_ROWS = 18;
 export const TILE_SIZE = 36;
-export const CANVAS_WIDTH = GRID_COLS * TILE_SIZE; // 864
-export const CANVAS_HEIGHT = GRID_ROWS * TILE_SIZE; // 576
+export const CANVAS_WIDTH = GRID_COLS * TILE_SIZE; // 1008
+export const CANVAS_HEIGHT = GRID_ROWS * TILE_SIZE; // 648
 
 export const MAX_WAVES = 30;
 export const STARTING_LIVES = 20;
@@ -46,7 +46,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     // Standard should be winnable: strong builds win 90-100%, an all-repeater build ~60%,
     // a spread-thin build reaches the final boss. Hard and Brutal are the real challenge.
     // Strategy matters more than difficulty; a cannon-only build cannot beat fliers.
-    hpMult: 1.15,
+    hpMult: 0.95,
     speedMult: 1.0,
     armorBonus: 0,
     xpMult: 1.0,
@@ -56,7 +56,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     label: 'Hard',
     tagline: '15 lives · +43% HP · Faster waves · +35% XP',
     startingLives: 15,
-    hpMult: 1.65,
+    hpMult: 1.4,
     speedMult: 1.08,
     armorBonus: 0.05,
     xpMult: 1.35,
@@ -66,7 +66,7 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
     label: 'Brutal',
     tagline: '10 lives · +57% HP · Heavy armor · +75% XP',
     startingLives: 10,
-    hpMult: 1.8,
+    hpMult: 1.55,
     speedMult: 1.15,
     armorBonus: 0.1,
     xpMult: 1.75,
@@ -259,41 +259,41 @@ export const MAP_LAYOUTS: Record<MapLayoutId, MapLayoutDefinition> = {
     id: 'crossroad',
     difficulty: 'Balanced',
     start: { x: 1, y: 2 },
-    cp1: { x: 21, y: 2 },
-    cp2: { x: 2, y: 13 },
-    cp3: { x: 21, y: 13 },
-    exit: { x: 22, y: 8 },
+    cp1: { x: 25, y: 2 },
+    cp2: { x: 2, y: 15 },
+    cp3: { x: 25, y: 15 },
+    exit: { x: 26, y: 9 },
     presetWalls: [],
   },
   twin_choke: {
     id: 'twin_choke',
     difficulty: 'Tactical',
-    start: { x: 0, y: 7 },
-    cp1: { x: 11, y: 1 },
-    cp2: { x: 11, y: 14 },
-    cp3: { x: 18, y: 7 },
-    exit: { x: 23, y: 7 },
+    start: { x: 0, y: 8 },
+    cp1: { x: 13, y: 1 },
+    cp2: { x: 13, y: 16 },
+    cp3: { x: 21, y: 8 },
+    exit: { x: 27, y: 8 },
     presetWalls: [
-      { x: 7, y: 6 },
-      { x: 7, y: 7 },
-      { x: 7, y: 8 },
-      { x: 15, y: 6 },
-      { x: 15, y: 7 },
-      { x: 15, y: 8 },
+      { x: 8, y: 7 },
+      { x: 8, y: 8 },
+      { x: 8, y: 9 },
+      { x: 18, y: 7 },
+      { x: 18, y: 8 },
+      { x: 18, y: 9 },
     ],
   },
   spiral_vault: {
     id: 'spiral_vault',
     difficulty: 'Master',
     start: { x: 1, y: 1 },
-    cp1: { x: 22, y: 1 },
-    cp2: { x: 22, y: 14 },
-    cp3: { x: 1, y: 14 },
-    exit: { x: 12, y: 8 },
+    cp1: { x: 26, y: 1 },
+    cp2: { x: 26, y: 16 },
+    cp3: { x: 1, y: 16 },
+    exit: { x: 14, y: 9 },
     presetWalls: [
-      { x: 11, y: 6 },
-      { x: 12, y: 6 },
-      { x: 13, y: 6 },
+      { x: 13, y: 7 },
+      { x: 14, y: 7 },
+      { x: 15, y: 7 },
     ],
   },
 };

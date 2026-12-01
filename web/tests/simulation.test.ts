@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DIFFICULTY_DEFS, getWaveDefinition } from '~/game/domain/constants'
-import { computeMazePath, createInitialGrid } from '~/game/domain/pathfinding'
+import { computeMazePath, createInitialGrid, walkRouteFor } from '~/game/domain/pathfinding'
 import {
   beginWave,
   cachedTileModifiers,
@@ -321,5 +321,61 @@ describe('fliers, Arcane and the Harpoon', () => {
     const plainVsArmor = fight('normal', 'repeater', undefined, 0.5).damage
     const arcaneVsArmor = fight('normal', 'repeater', 'purple', 0.5).damage
     expect(arcaneVsArmor).toBeGreaterThan(plainVsArmor * 1.6)
+  })
+
+  it('creeps walk straight lines across open floor and still stop at every checkpoint', () => {
+    const grid = createInitialGrid('crossroad')
+    const route = walkRouteFor(grid, computeMazePath(grid, 'crossroad').path)
+    // Nothing in the way: Start, the three checkpoints and the Exit, joined directly.
+    expect(route).toEqual(flightPathFor(grid))
+  })
+
+  it('a wall turns the walked route, which never cuts through or clips a brick', () => {
+    const grid = createInitialGrid('crossroad')
+    // A wall across the middle of the first stretch, with a gap at the bottom row only.
+    for (let y = 0; y < grid.length - 1; y++) grid[y]![12] = { x: 12, y, kind: 'GRAY_WALL' }
+    const path = computeMazePath(grid, 'crossroad')
+    expect(path.valid).toBe(true)
+    const route = walkRouteFor(grid, path.path)
+    expect(route.length).toBeGreaterThan(5)
+    // Sample every stretch finely: each point keeps clear of the wall column.
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1]!
+      const b = route[i]!
+      for (let s = 0; s <= 40; s++) {
+        const x = a.x + ((b.x - a.x) * s) / 40
+        const y = a.y + ((b.y - a.y) * s) / 40
+        const insideWallColumn = Math.abs(x - 12) < 0.75 && y < grid.length - 1.75
+        expect(insideWallColumn).toBe(false)
+      }
+    }
+  })
+
+  it('a creep rounds a corner instead of turning on the spot, and still reaches the exit', () => {
+    const grid = createInitialGrid('crossroad')
+    const path = computeMazePath(grid, 'crossroad')
+    const sim = createSimState(path.length)
+    const world: SimWorld = {
+      grid, phase: 'COMBAT', wave: 1, difficulty: 'standard', endlessMode: false,
+      lives: 20, gold: 0, towers: [], path: path.path, speed: 1,
+    }
+    const rng = mulberry32(5)
+    beginWave(sim, 1, 'standard')
+    let biggestTurn = 0
+    let last: number | undefined
+    let tracked: string | undefined
+    for (let step = 0; step < 60 * 240 && (sim.creeps.length > 0 || sim.spawnQueueLeft > 0); step++) {
+      stepSimulation(sim, world, 1 / 60, (step * 1000) / 60, {}, rng)
+      const first = sim.creeps[0]
+      if (first && first.id === tracked && first.heading !== undefined && last !== undefined) {
+        let d = Math.abs(first.heading - last)
+        if (d > Math.PI) d = Math.PI * 2 - d
+        biggestTurn = Math.max(biggestTurn, d)
+      }
+      tracked = first?.id
+      last = first?.heading
+    }
+    expect(world.lives).toBeLessThan(20) // nobody stopped them: they all walked out
+    expect(biggestTurn).toBeLessThan(Math.PI / 2) // no quarter turn within one frame
   })
 })
