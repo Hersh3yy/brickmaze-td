@@ -150,6 +150,14 @@ onMounted(() => {
         </li>
       </ol>
 
+      <!-- The other toy-house games. A real game picker comes when BrickMaze TD moves into app/games. -->
+      <NuxtLink
+        to="/siege"
+        class="inline-flex items-center gap-1.5 min-h-[40px] text-xs text-amber-200/80 hover:text-amber-100"
+      >
+        Also in the house: Hallway Siege, toy box against the nest
+      </NuxtLink>
+
       <!-- Looks only, folded away: nothing here changes the rules -->
       <details class="group w-full max-w-sm">
         <summary
