@@ -32,6 +32,8 @@ sounds are synthesised, sprites are drawn in code.
 | `app/pages/index.vue`, `play.vue` | Lobby and arena |
 | `app/components/{atoms,molecules,organisms,templates}` | UI, atomic design, auto-imported by file name |
 | `tests/` | Vitest. `simulation.test.ts` shows how to play a wave headlessly with a seeded RNG |
+| `app/games/siege/`, `app/pages/siege.vue` | Hallway Siege, the second toy-house game (castle against castle). See [docs/hallway-siege.md](docs/hallway-siege.md) |
+| `app/lore/` | The toys and mice as plain data, shared between the games |
 
 ## Notes
 
