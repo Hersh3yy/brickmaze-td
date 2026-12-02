@@ -403,8 +403,34 @@ export class SiegeRenderer {
       const pct = 1 - Math.max(0, b.trainLeft) / train;
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.fillRect(b.x - half + 3, b.y + half + 2, BUILDING_SIZE - 6, 2);
-      ctx.fillStyle = side.colour;
+      ctx.fillStyle = b.rushUntil > state.time ? '#FDE047' : side.colour;
       ctx.fillRect(b.x - half + 3, b.y + half + 2, (BUILDING_SIZE - 6) * pct, 2);
+    }
+    // Patch-Up: a green plaster frame while the building takes half damage.
+    if (b.armourUntil > state.time) {
+      const fade = Math.min(1, (b.armourUntil - state.time) / 1.5);
+      ctx.strokeStyle = `rgba(52, 211, 153, ${0.85 * fade})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(b.x - half - 2, b.y - half - 2, BUILDING_SIZE + 4, BUILDING_SIZE + 4);
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(240, 253, 244, ${fade})`;
+      ctx.fillRect(b.x - half - 4, b.y - half - 1, 8, 3);
+      ctx.fillRect(b.x - half - 1.5, b.y - half - 3.5, 3, 8);
+    }
+    // Full Wind-Up: a spinning brass key while it trains twice as fast.
+    if (b.rushUntil > state.time) {
+      const a = state.time * 8;
+      const kx = b.x + half + 1;
+      const ky = b.y - half + 4;
+      ctx.strokeStyle = '#F2D06B';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(kx - Math.cos(a) * 5, ky - Math.sin(a) * 2);
+      ctx.lineTo(kx + Math.cos(a) * 5, ky + Math.sin(a) * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#B8860B';
+      ctx.fillRect(kx - 1, ky - 1, 2, 6);
     }
     for (let i = 1; i < b.level; i++) {
       ctx.fillStyle = '#F2D06B';

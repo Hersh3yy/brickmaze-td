@@ -66,8 +66,8 @@ export const ROLES: Record<BuildingKind, string> = {
 
 export const SPELL_TEXT: Record<SpellKind, string> = {
   blast: 'Hits every enemy in a small circle.',
-  heal: 'Heals your side in a circle.',
-  rush: 'Your side in a circle moves and hits faster for a few seconds.',
+  heal: 'Heals your units in a circle. Your buildings there take half damage for 10 s.',
+  rush: 'Your units in a circle move and hit faster. Your buildings there send units twice as fast for 10 s.',
 };
 
 export const ATTACK_NAMES: Record<AttackType, string> = {

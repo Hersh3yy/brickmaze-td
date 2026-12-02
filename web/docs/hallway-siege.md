@@ -199,3 +199,13 @@ Hiren's words: "still overwhelmed fast on hard... but then when all towers fully
 - **Marble Drop:** 120 damage (was 70), a cooldown of 28 s (was 40), and a slightly wider circle.
 - **Slower again,** with dearer towers. Walking is about 15% slower and training about 20% slower. Towers cost 300.
 - **Steady test player:** it wins 10 of 12 on Easy, 3 of 12 on Normal and 1 of 12 on Hard. It never builds the new kinds, but the computer does after two minutes. On Hard, its first building now falls around 3:10 instead of 2:30. Equal computer teams end in 5:30 to 9:45.
+
+## Fifth round (2 Dec)
+
+Hiren's words: "overwhelmed on hard again fast", "patch up on buildings should make them all get armor", "wind up on buildings should make them produce faster".
+
+- **A bug fixed: your computer teammate earned too little.** It got the opponents' Normal income (80%) instead of full income, so on every difficulty you had a weak teammate. Now the person and their teammate earn in full, and only the opponents earn by difficulty. A test checks this.
+- **Patch-Up on buildings:** your buildings in the circle take half damage for 10 s, shown as a green plaster frame.
+- **Full Wind-Up on buildings:** your buildings in the circle train twice as fast for 10 s, shown as a spinning brass key and a yellow progress bar.
+- **Opponent income:** Easy 62%. Normal 72%, growing 2% a minute. Hard 80%, growing 8% a minute (about 120% by minute 5). Hard waits 15 s before its first building and starts countering at 1:30.
+- **Steady test player:** it wins 12 of 12 on Easy, 7 of 12 on Normal and 1 of 12 on Hard. On Hard it now lasts about 5 minutes.

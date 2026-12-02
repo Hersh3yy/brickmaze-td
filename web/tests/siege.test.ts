@@ -172,6 +172,49 @@ describe('Hallway Siege simulation', () => {
     expect(foes.filter((f) => f.hp < f.maxHp).length).toBeGreaterThanOrEqual(2)
   })
 
+  it('a person and their computer teammate earn in full; only the opponents earn by difficulty', () => {
+    const s = createMatch({ seed: 1, humans: [0], difficulty: 'hard' })
+    expect(s.players.map((p) => p.earnsByDifficulty)).toEqual([false, false, true, true])
+    run(s, 20 * ECONOMY.incomeEvery + 1)
+    expect(s.players[0]!.gold).toBe(ECONOMY.startGold + ECONOMY.baseIncome)
+  })
+
+  it('Patch-Up on own buildings makes them take half damage for a while', () => {
+    const s = quietMatch()
+    s.players[0]!.gold = 1000
+    sendCommand(s, { kind: 'build', player: 0, cell: 0, building: 'melee' })
+    sendCommand(s, { kind: 'build', player: 0, cell: 11, building: 'melee' })
+    run(s, 1)
+    const [near, far] = s.buildings
+    s.players[0]!.spellCooldown.heal = 0
+    sendCommand(s, { kind: 'cast', player: 0, spell: 'heal', x: near!.x, y: near!.y })
+    run(s, 1)
+    // The same enemy blast on both buildings.
+    for (const b of [near!, far!]) {
+      s.players[2]!.spellCooldown.blast = 0
+      sendCommand(s, { kind: 'cast', player: 2, spell: 'blast', x: b.x, y: b.y })
+      run(s, 1)
+    }
+    const lostNear = near!.maxHp - near!.hp
+    const lostFar = far!.maxHp - far!.hp
+    expect(lostFar).toBeGreaterThan(0)
+    expect(lostNear).toBeCloseTo(lostFar / 2)
+  })
+
+  it('Full Wind-Up on own buildings makes them send units faster for a while', () => {
+    const plain = quietMatch()
+    const wound = quietMatch()
+    for (const s of [plain, wound]) {
+      sendCommand(s, { kind: 'build', player: 0, cell: 0, building: 'melee' })
+      run(s, 1)
+    }
+    wound.players[0]!.spellCooldown.rush = 0
+    sendCommand(wound, { kind: 'cast', player: 0, spell: 'rush', x: wound.buildings[0]!.x, y: wound.buildings[0]!.y })
+    run(plain, 20 * 20)
+    run(wound, 20 * 20)
+    expect(wound.players[0]!.sent).toBeGreaterThan(plain.players[0]!.sent)
+  })
+
   it('a blast hurts enemies in the circle only, then waits for its cooldown', () => {
     const s = quietMatch()
     const near = addUnit(s, 'heavy', 2, 480, 270)

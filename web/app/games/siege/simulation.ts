@@ -83,6 +83,10 @@ export interface Building extends Entity {
   cooldownLeft: number;
   hurtAt: number;
   attackAt: number;
+  /** Patch-Up: takes less damage until this time. */
+  armourUntil: number;
+  /** Full Wind-Up: trains faster until this time. */
+  rushUntil: number;
 }
 
 export interface Castle extends Entity {
@@ -95,7 +99,10 @@ export interface PlayerState {
   id: PlayerId;
   team: TeamId;
   isComputer: boolean;
+  /** Only used by computer players: how it plays. Teammates of people always play Normal. */
   difficulty: Difficulty;
+  /** Opponents of the people earn by their difficulty; people and their teammates earn in full. */
+  earnsByDifficulty: boolean;
   gold: number;
   /** Paid every ECONOMY.incomeEvery seconds. */
   income: number;
@@ -202,6 +209,7 @@ export function createMatch(opts: MatchOptions): MatchState {
       team,
       isComputer: !humans.includes(id),
       difficulty: team === humanTeam ? 'normal' : enemyDifficulty,
+      earnsByDifficulty: team !== humanTeam,
       gold: ECONOMY.startGold,
       income: ECONOMY.baseIncome,
       spellCooldown,
@@ -279,6 +287,8 @@ function applyCommand(state: MatchState, cmd: Command) {
       cooldownLeft: 0,
       hurtAt: -9,
       attackAt: -9,
+      armourUntil: -1,
+      rushUntil: -1,
     });
     state.events.push({ kind: 'built', player: cmd.player, building: cmd.building });
     return;
@@ -317,8 +327,10 @@ function applyCommand(state: MatchState, cmd: Command) {
     for (const b of state.buildings) if (b.team !== p.team && inside(b)) hurt(state, b, s.power * 0.5, p.id);
   } else if (cmd.spell === 'heal') {
     for (const u of state.units) if (u.team === p.team && inside(u)) u.hp = Math.min(u.maxHp, u.hp + s.power);
+    for (const b of state.buildings) if (b.team === p.team && inside(b)) b.armourUntil = state.time + (s.buildingTime ?? 0);
   } else {
     for (const u of state.units) if (u.team === p.team && inside(u)) u.rushUntil = state.time + (s.duration ?? 0);
+    for (const b of state.buildings) if (b.team === p.team && inside(b)) b.rushUntil = state.time + (s.buildingTime ?? 0);
   }
   state.fx.push({ kind: 'spell', spell: cmd.spell, x: cmd.x, y: cmd.y, radius: s.radius, team: p.team, ttl: 0.9, life: 0.9 });
   state.events.push({ kind: 'spell', player: p.id, spell: cmd.spell });
@@ -326,6 +338,8 @@ function applyCommand(state: MatchState, cmd: Command) {
 
 function hurt(state: MatchState, target: Entity, amount: number, by: PlayerId | -1) {
   if (target.hp <= 0) return;
+  const b = target as Building;
+  if (b.type === 'building' && b.armourUntil > state.time) amount *= 1 - (SPELL_STATS.heal.buildingEffect ?? 0);
   target.hp -= amount;
   (target as Unit).hurtAt = state.time;
   if (target.hp <= 0 && by >= 0) {
@@ -425,7 +439,7 @@ function stepBuildings(state: MatchState) {
   for (const b of state.buildings) {
     const stats = BUILDING_STATS[b.kind];
     if (stats.trainTime) {
-      b.trainLeft -= TICK;
+      b.trainLeft -= TICK * (b.rushUntil > state.time ? 1 + (SPELL_STATS.rush.buildingEffect ?? 0) : 1);
       if (b.trainLeft <= 0) {
         b.trainLeft += stats.trainTime;
         if ((living.get(b.owner) ?? 0) < ECONOMY.unitCap) {
@@ -584,7 +598,7 @@ export function step(state: MatchState) {
     state.incomeLeft += ECONOMY.incomeEvery;
     for (const p of state.players) {
       const d = DIFFICULTY[p.difficulty];
-      const mult = p.isComputer ? d.incomeMult + d.rampPerMinute * (state.time / 60) : 1;
+      const mult = p.earnsByDifficulty ? d.incomeMult + d.rampPerMinute * (state.time / 60) : 1;
       p.gold += Math.round(p.income * mult);
     }
   }

@@ -129,12 +129,18 @@ export interface SpellStats {
   power: number;
   /** rush only: seconds. */
   duration?: number;
+  /**
+   * What the spell does to your own buildings in the circle, for `buildingTime` seconds:
+   * heal: they take this share less damage; rush: they train this much faster (1 = twice as fast).
+   */
+  buildingEffect?: number;
+  buildingTime?: number;
 }
 
 export const SPELL_STATS: Record<SpellKind, SpellStats> = {
   blast: { cooldown: 28, radius: 46, power: 120 },
-  heal: { cooldown: 45, radius: 55, power: 90 },
-  rush: { cooldown: 50, radius: 60, power: 0.3, duration: 5 },
+  heal: { cooldown: 45, radius: 55, power: 90, buildingEffect: 0.5, buildingTime: 10 },
+  rush: { cooldown: 50, radius: 60, power: 0.3, duration: 5, buildingEffect: 1, buildingTime: 10 },
 };
 
 /** Spells start partly charged so they matter in the first clash. */
@@ -187,9 +193,9 @@ export const DIFFICULTY: Record<
   }
 > = {
   // Easy mice never cast.
-  easy: { incomeMult: 0.72, rampPerMinute: 0, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
-  normal: { incomeMult: 0.8, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
-  hard: { incomeMult: 0.9, rampPerMinute: 0.06, startAfter: 10, thinkEvery: 1.6, counterAfter: 70, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
+  easy: { incomeMult: 0.62, rampPerMinute: 0, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
+  normal: { incomeMult: 0.72, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
+  hard: { incomeMult: 0.8, rampPerMinute: 0.08, startAfter: 15, thinkEvery: 2, counterAfter: 90, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
 };
 
 /** Each player builds on a small grid of cells next to their team's castle. */
