@@ -29,11 +29,13 @@ sounds are synthesised, sprites are drawn in code.
 | `app/game/services/` | Profile save/load (localStorage today, API later) |
 | `app/composables/useArenaMatch.ts` | One match: state, the frame loop, player actions |
 | `app/composables/useProfile.ts`, `useMatchSetup.ts` | Profile and lobby choices shared between pages |
-| `app/pages/index.vue`, `play.vue` | Lobby and arena |
+| `app/pages/index.vue` | Home: the player's name and a choice of the two games |
+| `app/pages/brickmaze.vue`, `play.vue` | BrickMaze TD lobby and arena |
 | `app/components/{atoms,molecules,organisms,templates}` | UI, atomic design, auto-imported by file name |
 | `tests/` | Vitest. `simulation.test.ts` shows how to play a wave headlessly with a seeded RNG |
 | `app/games/siege/`, `app/pages/siege.vue` | Hallway Siege, the second toy-house game (castle against castle). See [docs/hallway-siege.md](docs/hallway-siege.md) |
 | `app/lore/` | The toys and mice as plain data, shared between the games |
+| `app/composables/usePlayerName.ts` | The player's name for all games (localStorage key `toyhouse.username`), asked on the home screen |
 
 ## Notes
 
@@ -61,7 +63,7 @@ visit sessions, so one session's timeline reads as the story of a run. Data is f
 
 | Event | Fires in | Data |
 | --- | --- | --- |
-| `match-start` | `startMatch()` in `pages/index.vue` | difficulty, map, world, theme |
+| `match-start` | `startMatch()` in `pages/brickmaze.vue` | difficulty, map, world, theme |
 | `wave-end` | `simEvents.waveCleared` in `useArenaMatch.ts`, every wave incl. the last | wave, difficulty, livesLeft, livesLost, gold, pathLength, towers, elites, synergies, seconds, gameSeconds, speed, endless |
 | `match-end` | `finishMatch()` in `useArenaMatch.ts` (win or loss) | won, difficulty, map, wavesCleared, kills, synergies, longestPath, minutes, speed, towersBuilt, upgrades, elitesBuilt, sells, rerolls, fusions, relocates |
 | `match-quit` | leaving `/play` (unmount or `pagehide`) before the match ended, once | wave, phase, minutes, speed |

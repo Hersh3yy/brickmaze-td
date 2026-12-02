@@ -1,225 +1,108 @@
 <script setup lang="ts">
-import { ChevronDown, Lock, Play, User } from '@lucide/vue';
-import { BOARD_THEMES, DIFFICULTY_DEFS, DIFFICULTY_LIST, getXpForNextLevel } from '~/game/domain/constants';
-import type { BoardThemeId, DifficultyId } from '~/game/domain/types';
-import { WORLDS, WORLD_LIST, setWorld, type WorldId } from '~/game/worlds';
+import { Play } from '@lucide/vue';
+import { CLAN, TOYS, type Character } from '~/lore/house';
+import { modelIconUrl } from '~/games/siege/models';
+import type { TeamId } from '~/games/siege/rules';
 
-const {
-  profile,
-  transferCode,
-  ensureLoaded,
-  selectTheme,
-  updateDisplayName,
-  importCode,
-  resetProfile,
-} = useProfile();
-const { selectedMap, selectedDifficulty } = useMatchSetup();
+useHead({ title: 'Toy House — two toy games' });
 
-const profileOpen = ref(false);
+const { name, save } = usePlayerName();
+const { ensureLoaded, updateDisplayName } = useProfile();
 
-const nextXp = computed(() => getXpForNextLevel(profile.value.level));
-const activeDiff = computed(() => DIFFICULTY_DEFS[selectedDifficulty.value]);
+const draft = ref(name.value);
+const error = ref('');
+const editing = ref(!name.value);
 
-const themeIds = Object.keys(BOARD_THEMES) as BoardThemeId[];
+async function submitName() {
+  const problem = save(draft.value);
+  error.value = problem ?? '';
+  if (problem) return;
+  editing.value = false;
+  // BrickMaze TD keeps its own profile; give it the same name.
+  await ensureLoaded();
+  await updateDisplayName(name.value);
+}
 
-const world = useWorld();
+function changeName() {
+  draft.value = name.value;
+  error.value = '';
+  editing.value = true;
+}
 
-/** The whole game in three steps, shown small under the Start button. */
-const HOW_TO_PLAY = [
-  { title: 'Place four bricks', text: 'Keep one. The other three turn into walls.' },
-  { title: 'Put a toy on it', text: "The brick's colour becomes its ammo." },
-  { title: 'Send the wave', text: 'Walls bend the route. A longer route means more shots.' },
+const icon = (ch: Character, team: TeamId) => modelIconUrl(ch, team);
+
+const GAMES = [
+  {
+    to: '/brickmaze',
+    title: 'BrickMaze TD',
+    text: 'Build a maze of bricks and put toys on them. Hold the kitchen floor against waves of mice and their rat bosses.',
+    tags: 'Tower defense · solo',
+    cast: [icon(TOYS.clockworkCorporal, 0), icon(TOYS.longneck, 0), icon(TOYS.hummingTop, 0)],
+  },
+  {
+    to: '/siege',
+    title: 'Hallway Siege',
+    text: 'The toy box against the nest in the wall. Place buildings, watch them send their units, counter what the mice send.',
+    tags: 'Castle against castle · 2 against 2',
+    cast: [icon(TOYS.bigRex, 0), icon(TOYS.tinTitan, 0), icon(CLAN.cellarKing, 1)],
+  },
 ];
-
-function worldButtonClass(id: WorldId): string {
-  return [
-    'w-full text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors cursor-pointer',
-    world.value.id === id
-      ? 'bg-[#283548] border-amber-400 text-slate-100'
-      : 'bg-[#171E28] border-[#2C384B] text-slate-300 hover:bg-[#1F2937]',
-  ].join(' ');
-}
-
-function difficultyButtonClass(diffId: DifficultyId): string {
-  const active = selectedDifficulty.value === diffId;
-  return [
-    'min-h-[48px] px-2 py-2.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer border',
-    active
-      ? diffId === 'brutal'
-        ? 'bg-rose-500/25 text-rose-100 border-rose-400/70'
-        : diffId === 'hard'
-          ? 'bg-amber-500/25 text-amber-100 border-amber-400/70'
-          : 'bg-emerald-500/20 text-emerald-100 border-emerald-400/70'
-      : 'text-slate-300 hover:text-white border-transparent hover:bg-white/5',
-  ].join(' ');
-}
-
-function isThemeUnlocked(themeId: BoardThemeId): boolean {
-  return profile.value.unlockedThemes.includes(themeId);
-}
-
-function themeButtonClass(themeId: BoardThemeId): string {
-  const active = profile.value.selectedTheme === themeId;
-  return [
-    'flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] rounded-md border text-xs transition-colors',
-    active
-      ? 'bg-[#283548] border-amber-400 text-slate-100 font-semibold cursor-pointer'
-      : isThemeUnlocked(themeId)
-        ? 'bg-[#171E28] border-[#2C384B] text-slate-300 hover:bg-[#1F2937] cursor-pointer'
-        : 'bg-[#141920] border-[#242E3D] text-slate-500 opacity-65 cursor-not-allowed',
-  ].join(' ');
-}
-
-function startMatch() {
-  track('match-start', {
-    difficulty: selectedDifficulty.value,
-    map: selectedMap.value,
-    world: world.value.id,
-    theme: profile.value.selectedTheme,
-  });
-  return navigateTo('/play');
-}
-
-onMounted(() => {
-  ensureLoaded();
-});
 </script>
 
 <template>
-  <div class="relative min-h-[100dvh] flex flex-col bg-[#0E1218] text-slate-100 overflow-hidden">
-    <!-- A match playing itself, blurred: atmosphere only -->
-    <LobbyDemoBackdrop :theme-id="profile.selectedTheme" />
-
-    <header class="relative z-10 flex items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
-      <span class="font-display text-base font-bold tracking-tight text-slate-200 whitespace-nowrap">
-        BrickMaze TD
-      </span>
-      <div class="flex items-center gap-3">
-        <span class="hidden sm:inline font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap">
-          Rank {{ profile.level }} · {{ profile.xp }}/{{ nextXp }} XP · Best wave {{ profile.stats.highestWave }}
-        </span>
-        <TactileButton variant="ghost" size="sm" @click="profileOpen = true">
-          <User class="w-3.5 h-3.5" />
-          <span>Profile</span>
-        </TactileButton>
-      </div>
-    </header>
-
-    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-5 pb-10 gap-8 sm:gap-10">
-      <div class="text-center space-y-3 max-w-xl">
-        <h1 class="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-white" style="text-wrap: balance">
-          {{ world.name }}
-        </h1>
-        <p class="text-sm sm:text-base text-slate-300 leading-relaxed" style="text-wrap: balance">
-          {{ world.tagline }}
+  <div class="min-h-[100dvh] flex items-center justify-center p-4 bg-[#0E1218]">
+    <div class="w-full max-w-3xl space-y-8">
+      <div class="text-center space-y-2">
+        <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-amber-200">Toy House</h1>
+        <p class="text-slate-300" style="text-wrap: balance">
+          When the lights go out, the toys wake up and hold the house against the mice and rats in the walls.
         </p>
       </div>
 
-      <!-- The one decision: how hard. Then go. -->
-      <div class="w-full max-w-sm space-y-3">
-        <div
-          class="grid grid-cols-3 gap-1.5 p-1.5 rounded-lg bg-[#141A22]/85 border border-[#2C384B] backdrop-blur-sm"
-          role="group"
-          aria-label="Difficulty"
-        >
-          <button
-            v-for="diffId in DIFFICULTY_LIST"
-            :key="diffId"
-            type="button"
-            :aria-pressed="selectedDifficulty === diffId"
-            :class="difficultyButtonClass(diffId)"
-            @click="selectedDifficulty = diffId"
-          >
-            {{ DIFFICULTY_DEFS[diffId].label }}
-          </button>
+      <!-- First: who is playing. Kept in this browser until there is a scores server. -->
+      <form v-if="editing" class="mx-auto w-full max-w-sm space-y-2" @submit.prevent="submitName">
+        <label for="player-name" class="block text-sm font-semibold text-slate-200 text-center">Who's playing?</label>
+        <div class="flex gap-2">
+          <input
+            id="player-name"
+            v-model="draft"
+            type="text"
+            autocomplete="nickname"
+            maxlength="20"
+            placeholder="Your name"
+            class="flex-1 min-w-0 rounded-md bg-[#12171E] border border-[#2C384B] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+            autofocus
+          />
+          <TactileButton variant="amber" type="submit">Go</TactileButton>
         </div>
-        <p class="text-xs text-slate-400 text-center min-h-[1rem]">{{ activeDiff.tagline }}</p>
-        <TactileButton variant="primary" size="lg" full-width class="!py-3.5 !text-base" @click="startMatch">
-          <Play class="w-4 h-4 fill-current" />
-          <span>Start</span>
-        </TactileButton>
-      </div>
+        <p v-if="error" class="text-xs text-rose-300 text-center">{{ error }}</p>
+        <p v-else class="text-[11px] text-slate-500 text-center">2 to 20 letters or numbers. Saved in this browser only.</p>
+      </form>
+      <p v-else class="text-center text-sm text-slate-400">
+        Playing as <span class="font-semibold text-slate-100">{{ name }}</span> ·
+        <button type="button" class="underline decoration-dotted hover:text-slate-200 cursor-pointer" @click="changeName">change</button>
+      </p>
 
-      <ol class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 w-full max-w-3xl">
-        <li v-for="(step, i) in HOW_TO_PLAY" :key="step.title" class="flex sm:flex-col items-start gap-3 sm:gap-1.5">
-          <span class="font-mono text-xs text-amber-300/90 tabular-nums shrink-0 pt-0.5 sm:pt-0">0{{ i + 1 }}</span>
-          <span>
-            <span class="block text-sm font-semibold text-slate-100">{{ step.title }}</span>
-            <span class="block text-xs text-slate-400 leading-relaxed">{{ step.text }}</span>
+      <div :class="['grid gap-4 sm:grid-cols-2 transition-opacity', editing ? 'opacity-40 pointer-events-none' : '']">
+        <NuxtLink
+          v-for="g in GAMES"
+          :key="g.to"
+          :to="g.to"
+          class="group rounded-lg bg-[#171E28] border border-[#2C384B] hover:border-amber-400/70 hover:bg-[#1C2532] p-5 flex flex-col gap-3 transition-colors"
+        >
+          <div class="flex items-end gap-2 h-16">
+            <img v-for="(src, i) in g.cast" :key="i" :src="src" alt="" class="pixel-canvas h-16 w-auto object-contain" />
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-slate-100">{{ g.title }}</h2>
+            <div class="text-[11px] uppercase tracking-wide text-amber-300/80">{{ g.tags }}</div>
+          </div>
+          <p class="text-sm text-slate-400 leading-relaxed flex-1">{{ g.text }}</p>
+          <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-200 group-hover:text-amber-100">
+            <Play class="w-4 h-4" /> Play
           </span>
-        </li>
-      </ol>
-
-      <!-- The other toy-house games. A real game picker comes when BrickMaze TD moves into app/games. -->
-      <NuxtLink
-        to="/siege"
-        class="inline-flex items-center gap-1.5 min-h-[40px] text-xs text-amber-200/80 hover:text-amber-100"
-      >
-        Also in the house: Hallway Siege, toy box against the nest
-      </NuxtLink>
-
-      <!-- Looks only, folded away: nothing here changes the rules -->
-      <details class="group w-full max-w-sm">
-        <summary
-          class="flex items-center justify-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden min-h-[40px] text-xs text-slate-400 hover:text-slate-200"
-        >
-          <span>Looks: {{ world.name }} · {{ world.boards[profile.selectedTheme].name }}</span>
-          <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-        </summary>
-        <div class="mt-2 p-4 rounded-lg bg-[#141A22]/90 border border-[#2C384B] backdrop-blur-sm space-y-4">
-          <div class="space-y-2">
-            <h2 class="text-xs font-bold text-slate-200">World</h2>
-            <button
-              v-for="id in WORLD_LIST"
-              :key="id"
-              type="button"
-              :class="worldButtonClass(id)"
-              @click="setWorld(id)"
-            >
-              <span class="block text-sm font-semibold">{{ WORLDS[id].name }}</span>
-              <span class="block text-xs text-slate-400 mt-0.5 leading-snug">{{ WORLDS[id].tagline }}</span>
-            </button>
-          </div>
-          <div class="space-y-2">
-            <h2 class="text-xs font-bold text-slate-200">Board</h2>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                v-for="themeId in themeIds"
-                :key="themeId"
-                type="button"
-                :disabled="!isThemeUnlocked(themeId)"
-                :class="themeButtonClass(themeId)"
-                @click="selectTheme(themeId)"
-              >
-                <span class="flex items-center gap-2 truncate">
-                  <span
-                    class="w-3 h-3 rounded-[2px] border border-white/20 shrink-0"
-                    :style="{ backgroundColor: world.boards[themeId].cellFill }"
-                  />
-                  <span class="truncate">{{ world.boards[themeId].name }}</span>
-                </span>
-                <span
-                  v-if="!isThemeUnlocked(themeId)"
-                  class="inline-flex items-center gap-1 font-mono text-[10px] shrink-0"
-                >
-                  <Lock class="w-3 h-3" />
-                  Lv.{{ BOARD_THEMES[themeId].unlockLevel }}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </details>
-    </main>
-
-    <ProfileTransferModal
-      v-if="profileOpen"
-      :profile="profile"
-      :transfer-code="transferCode"
-      :import-code="importCode"
-      @close="profileOpen = false"
-      @update-display-name="updateDisplayName"
-      @reset-profile="resetProfile"
-    />
+        </NuxtLink>
+      </div>
+    </div>
   </div>
 </template>

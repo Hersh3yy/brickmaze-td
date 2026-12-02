@@ -81,7 +81,7 @@ const waveLine = computed(() => {
 });
 
 function exitToLobby() {
-  return navigateTo('/');
+  return navigateTo('/brickmaze');
 }
 </script>
 

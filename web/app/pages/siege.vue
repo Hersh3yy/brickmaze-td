@@ -18,6 +18,7 @@ import { ARMOUR_NAMES, ATTACK_NAMES, GAME_TITLE, ROLES, SIDES, SPELL_TEXT, TAGLI
 useHead({ title: `${GAME_TITLE} — a toy-house game` });
 
 const match = useSiegeMatch();
+const { name: playerName } = usePlayerName();
 const { hud, picked, aiming, summary, flash, hint, menu, paused, team } = match;
 
 const screen = ref<'menu' | 'play'>('menu');
@@ -151,7 +152,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           <h1 class="text-4xl font-bold tracking-tight text-amber-200">{{ GAME_TITLE }}</h1>
           <p class="text-slate-300">{{ TAGLINE }}</p>
           <p class="text-xs text-slate-500">
-            You and a toy teammate hold {{ side.castle }}. Two mouse players attack from {{ enemy.castle }}.
+            {{ playerName }}, you and a toy teammate hold {{ side.castle }}. Two mouse players attack from {{ enemy.castle }}.
           </p>
         </div>
 
@@ -182,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
         <div class="text-center">
           <NuxtLink to="/" class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200">
-            <ArrowLeft class="w-3.5 h-3.5" /> BrickMaze TD
+            <ArrowLeft class="w-3.5 h-3.5" /> All games
           </NuxtLink>
         </div>
       </div>
