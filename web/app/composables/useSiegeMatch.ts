@@ -16,6 +16,7 @@ import {
   TEAM_OF,
   TICK,
   cellAt,
+  cellCenter,
   upgradeCost,
   type BuildingKind,
   type Difficulty,
@@ -34,6 +35,16 @@ export interface SiegeHud {
   castleMax: number;
   spellCooldown: Record<SpellKind, number>;
   units: [number, number];
+}
+
+/** The little menu that opens on a clicked square of the player's plot. */
+export interface SiegeTileMenu {
+  cell: number;
+  /** Where the square is on the board, as a share of its width and height (0 to 1). */
+  fx: number;
+  fy: number;
+  /** The player's building on that square, or null for an empty square. */
+  building: { id: number; kind: BuildingKind; level: number; upgradeCost: number | null } | null;
 }
 
 export interface SiegeSummary {
@@ -59,12 +70,14 @@ export function useSiegeMatch() {
   let lastCastleSound = 0;
   let difficulty: Difficulty = 'normal';
 
-  const overlay: Overlay = { human: HUMAN, mouse: null, build: null, hoverCell: -1, hoverOk: false, aim: null };
+  const overlay: Overlay = { human: HUMAN, mouse: null, build: null, hoverCell: -1, hoverOk: false, aim: null, selectedCell: -1 };
 
   const hud = shallowRef<SiegeHud | null>(null);
   const picked = ref<BuildingKind | null>(null);
   const aiming = ref<SpellKind | null>(null);
   const summary = shallowRef<SiegeSummary | null>(null);
+  const menu = shallowRef<SiegeTileMenu | null>(null);
+  const paused = ref(false);
   const flash = ref('');
   /** What a click on the hovered cell would do. */
   const hint = ref('');
@@ -93,6 +106,43 @@ export function useSiegeMatch() {
       units,
     };
     hint.value = hoverHint();
+    if (menu.value) menu.value = menuFor(menu.value.cell);
+  }
+
+  function menuFor(cell: number): SiegeTileMenu | null {
+    if (!state) return null;
+    const c = cellCenter(HUMAN, cell);
+    const b = state.buildings.find((x) => x.owner === HUMAN && x.cell === cell);
+    return {
+      cell,
+      fx: c.x / BOARD_W,
+      fy: c.y / BOARD_H,
+      building: b ? { id: b.id, kind: b.kind, level: b.level, upgradeCost: upgradeCost(b.kind, b.level) } : null,
+    };
+  }
+
+  function openMenu(cell: number) {
+    menu.value = menu.value?.cell === cell ? null : menuFor(cell);
+  }
+
+  function closeMenu() {
+    menu.value = null;
+  }
+
+  function menuBuild(kind: BuildingKind) {
+    if (!state || !menu.value || menu.value.building) return;
+    sendCommand(state, { kind: 'build', player: HUMAN, cell: menu.value.cell, building: kind });
+    menu.value = null;
+  }
+
+  function menuUpgrade() {
+    if (!state || !menu.value?.building) return;
+    sendCommand(state, { kind: 'upgrade', player: HUMAN, building: menu.value.building.id });
+  }
+
+  function togglePause() {
+    if (!state || state.winner !== null) return;
+    paused.value = !paused.value;
   }
 
   function handleEvents() {
@@ -154,7 +204,7 @@ export function useSiegeMatch() {
     if (!state || !renderer) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (state.winner === null) {
+    if (state.winner === null && !paused.value) {
       acc += dt;
       while (acc >= TICK) {
         step(state);
@@ -191,6 +241,8 @@ export function useSiegeMatch() {
     state = createMatch({ seed, humans: [HUMAN], difficulty: diff });
     acc = 0;
     summary.value = null;
+    menu.value = null;
+    paused.value = false;
     picked.value = null;
     aiming.value = null;
     syncHud();
@@ -206,6 +258,7 @@ export function useSiegeMatch() {
 
   function refreshHover() {
     overlay.build = picked.value;
+    overlay.selectedCell = menu.value?.cell ?? -1;
     overlay.aim = aiming.value ? { spell: aiming.value, radius: SPELL_STATS[aiming.value].radius } : null;
     const m = overlay.mouse;
     overlay.hoverCell = m ? cellAt(HUMAN, m.x, m.y) : -1;
@@ -227,7 +280,7 @@ export function useSiegeMatch() {
     const b = state.buildings.find((x) => x.owner === HUMAN && x.cell === overlay.hoverCell);
     if (!b) return '';
     const cost = upgradeCost(b.kind, b.level);
-    return cost === null ? 'Top level' : `Click to upgrade to level ${b.level + 1} for ${cost}`;
+    return cost === null ? 'Top level. Click for details.' : `Click to open its menu: upgrade to level ${b.level + 1} for ${cost}`;
   }
 
   function pointerMove(ev: PointerEvent) {
@@ -253,29 +306,31 @@ export function useSiegeMatch() {
       return;
     }
     const cell = cellAt(HUMAN, m.x, m.y);
-    if (cell < 0) return;
-    const existing = state.buildings.find((x) => x.owner === HUMAN && x.cell === cell);
-    if (existing) {
-      sendCommand(state, { kind: 'upgrade', player: HUMAN, building: existing.id });
+    if (cell < 0) {
+      closeMenu();
       return;
     }
-    if (picked.value) {
+    const existing = state.buildings.some((x) => x.owner === HUMAN && x.cell === cell);
+    // Quick way for pros: a building picked with 1 to 4 goes straight onto an empty square.
+    if (picked.value && !existing) {
       sendCommand(state, { kind: 'build', player: HUMAN, cell, building: picked.value });
-      // Keep the building picked when Shift is held, to place several in a row.
       if (!ev.shiftKey) picked.value = null;
-    } else {
-      say('Pick a building first (1 to 4)');
+      return;
     }
+    picked.value = null;
+    openMenu(cell);
   }
 
   function pickBuilding(kind: BuildingKind) {
     aiming.value = null;
+    menu.value = null;
     picked.value = picked.value === kind ? null : kind;
   }
 
   function pickSpell(spell: SpellKind) {
     if (!state) return;
     picked.value = null;
+    menu.value = null;
     if (state.players[HUMAN]!.spellCooldown[spell] > 0) {
       soundEngine.playInvalid();
       say('Not ready yet');
@@ -287,12 +342,19 @@ export function useSiegeMatch() {
   function cancel() {
     picked.value = null;
     aiming.value = null;
+    menu.value = null;
   }
 
   function keyDown(ev: KeyboardEvent) {
     if (!state || state.winner !== null || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const n = Number(ev.key);
-    if (n >= 1 && n <= BUILDING_LIST.length) pickBuilding(BUILDING_LIST[n - 1]!);
+    if (ev.key === ' ') togglePause();
+    else if (n >= 1 && n <= BUILDING_LIST.length) {
+      const kind = BUILDING_LIST[n - 1]!;
+      // With a square's menu open, the number builds right there.
+      if (menu.value && !menu.value.building) menuBuild(kind);
+      else pickBuilding(kind);
+    } else if ((ev.key === 'u' || ev.key === 'U') && menu.value?.building) menuUpgrade();
     else if (ev.key === 'q' || ev.key === 'Q') pickSpell(SPELL_LIST[0]!);
     else if (ev.key === 'w' || ev.key === 'W') pickSpell(SPELL_LIST[1]!);
     else if (ev.key === 'e' || ev.key === 'E') pickSpell(SPELL_LIST[2]!);
@@ -315,6 +377,8 @@ export function useSiegeMatch() {
     summary,
     flash,
     hint,
+    menu,
+    paused,
     team,
     attach,
     start,
@@ -326,5 +390,9 @@ export function useSiegeMatch() {
     pickSpell,
     cancel,
     keyDown,
+    menuBuild,
+    menuUpgrade,
+    closeMenu,
+    togglePause,
   };
 }

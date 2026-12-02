@@ -53,9 +53,9 @@ export interface UnitStats {
 }
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 32, radius: 14, attack: 'blade', armour: 'guarded' },
-  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 28, radius: 13, attack: 'shot', armour: 'light' },
-  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 20, radius: 19, attack: 'crush', armour: 'plated' },
+  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 25, radius: 14, attack: 'blade', armour: 'guarded' },
+  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 22, radius: 13, attack: 'shot', armour: 'light' },
+  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 16, radius: 19, attack: 'crush', armour: 'plated' },
 };
 
 export interface BuildingStats {
@@ -68,22 +68,26 @@ export interface BuildingStats {
 }
 
 export const BUILDING_STATS: Record<BuildingKind, BuildingStats> = {
-  melee: { cost: 80, hp: 300, trainTime: 11 },
-  ranged: { cost: 100, hp: 280, trainTime: 14 },
-  heavy: { cost: 170, hp: 380, trainTime: 22 },
+  melee: { cost: 80, hp: 300, trainTime: 15 },
+  ranged: { cost: 100, hp: 280, trainTime: 19 },
+  heavy: { cost: 170, hp: 380, trainTime: 30 },
   tower: { cost: 200, hp: 550, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
 };
 
 export const BUILDING_SIZE = 30;
 
 export const CASTLE = {
-  hp: 3000,
+  hp: 5000,
   radius: 40,
   armour: 'fort' as ArmourType,
-  /** The castle defends itself a little, so a trickle of units cannot win on its own. */
-  damage: 20,
+  /**
+   * The castle defends itself: a volley at the nearest few attackers every second, so a
+   * broken front line does not mean an instant loss.
+   */
+  damage: 30,
+  shots: 3,
   cooldown: 1,
-  range: 110,
+  range: 140,
   attack: 'spark' as AttackType,
 };
 
@@ -117,12 +121,12 @@ export const SPELL_STATS: Record<SpellKind, SpellStats> = {
 export const SPELL_START_CHARGE = 0.5;
 
 /** From this time castles take double damage. */
-export const SUDDEN_DEATH_AT = 360;
+export const SUDDEN_DEATH_AT = 480;
 /**
  * When the lights come on the match ends: the team whose castle has more health left wins,
  * and if that is level, the team with more kills. Most matches end long before.
  */
-export const LIGHTS_ON_AT = 480;
+export const LIGHTS_ON_AT = 600;
 
 /** Buildings can be upgraded twice. Each level makes its units (or its shots) stronger. */
 export const MAX_LEVEL = 3;
@@ -145,16 +149,17 @@ export const BOUNTY_SHARE = { unit: 0.1, building: 0.3 };
 /**
  * How the computer plays. `spellEvery`: seconds between looks for a good spell target;
  * `spellCrowd`: how many units a spell must catch before it is worth casting;
- * `aimMiss`: how far off it aims, as a share of the spell's radius.
+ * `aimMiss`: how far off it aims, as a share of the spell's radius; `startAfter`: seconds before
+ * the opponents place their first building, so a person has time to look around.
  */
 export const DIFFICULTY: Record<
   Difficulty,
-  { incomeMult: number; thinkEvery: number; counterAfter: number; spellEvery: number; spellCrowd: number; aimMiss: number }
+  { incomeMult: number; startAfter: number; thinkEvery: number; counterAfter: number; spellEvery: number; spellCrowd: number; aimMiss: number }
 > = {
   // Easy mice never cast.
-  easy: { incomeMult: 0.85, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
-  normal: { incomeMult: 0.88, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
-  hard: { incomeMult: 1.1, thinkEvery: 1.6, counterAfter: 50, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
+  easy: { incomeMult: 0.72, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
+  normal: { incomeMult: 0.82, startAfter: 10, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
+  hard: { incomeMult: 1.1, startAfter: 4, thinkEvery: 1.6, counterAfter: 50, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
 };
 
 /** Each player builds on a small grid of cells next to their team's castle. */

@@ -117,7 +117,7 @@ describe('Hallway Siege simulation', () => {
   it('sends units from a building on its own', () => {
     const s = quietMatch()
     sendCommand(s, { kind: 'build', player: 0, cell: 0, building: 'melee' })
-    run(s, Math.ceil(20 / (1 / 20)))
+    run(s, 20 * 30)
     expect(s.players[0]!.sent).toBeGreaterThanOrEqual(2)
   })
 

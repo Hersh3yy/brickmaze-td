@@ -205,8 +205,9 @@ export function createMatch(opts: MatchOptions): MatchState {
       gold: ECONOMY.startGold,
       income: ECONOMY.baseIncome,
       spellCooldown,
-      // Spread the computer players' thinking so they do not all act on the same tick.
-      thinkLeft: 0.6 + id * 0.35,
+      // Opponents wait a little before their first building (see DIFFICULTY.startAfter);
+      // teammates start at once. Spread out so they do not all act on the same tick.
+      thinkLeft: (team === humanTeam ? 0.6 : DIFFICULTY[enemyDifficulty].startAfter) + id * 0.35,
       spellThinkLeft: 1 + id * 0.25,
       built: 0,
       sent: 0,
@@ -452,11 +453,16 @@ function stepCastles(state: MatchState) {
   for (const c of state.castles) {
     c.cooldownLeft -= TICK;
     if (c.cooldownLeft > 0) continue;
-    const t = findTarget(state, c, CASTLE.range, true);
-    if (!t) continue;
+    const near = state.units
+      .filter((u) => u.team !== c.team && gap(c, u) <= CASTLE.range)
+      .sort((a, b) => gap(c, a) - gap(c, b) || a.id - b.id)
+      .slice(0, CASTLE.shots);
+    if (!near.length) continue;
     c.cooldownLeft = CASTLE.cooldown;
-    const power = strike(state, t, CASTLE.damage, CASTLE.attack, -1);
-    state.fx.push({ kind: 'shot', style: 'castle', power, x: c.x, y: c.y - 30, x2: t.x, y2: t.y, team: c.team, ttl: 0.3, life: 0.3 });
+    for (const t of near) {
+      const power = strike(state, t, CASTLE.damage, CASTLE.attack, -1);
+      state.fx.push({ kind: 'shot', style: 'castle', power, x: c.x, y: c.y - 30, x2: t.x, y2: t.y, team: c.team, ttl: 0.3, life: 0.3 });
+    }
   }
 }
 

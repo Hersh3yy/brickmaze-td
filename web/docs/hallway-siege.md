@@ -38,8 +38,8 @@ These timings come from computer-only test matches.
 - **0:00** Each player starts with 180, enough for two buildings.
 - **About 0:30** The first units meet on the rug.
 - **About 2:00** The plots are full, and gold goes into upgrades. Kills pay a bounty, so the team that wins fights can push.
-- **6:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
-- **8:00 (lights on)** If no castle has fallen yet, the match ends. The team whose castle has more health left wins. If that is level, the team with more kills wins.
+- **8:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
+- **10:00 (lights on)** If no castle has fallen yet, the match ends. The team whose castle has more health left wins. If that is level, the team with more kills wins.
 
 In ten seeded matches between equal computer teams, all 10 end with a fallen castle, between 3:02 and 4:20. A team that builds nothing falls in about a minute.
 
@@ -49,7 +49,7 @@ A test plays a steady but plain player: a fixed build mix, upgrades, so-so spell
 
 - **2 against 2.** You and a computer teammate play the toys. Two computer players play the mice.
 - **The computer player** is the same for teammates and opponents. It opens with melee, then ranged, then builds a mix. After a while it counter-builds against what the other team fields most. It upgrades once its plot is full, adds a tower when its castle is under pressure, and casts spells on big clashes.
-- **Easy, Normal and Hard** change the opponents' income (85%, 88% or 110%), how often they think, how soon they start countering, and their spells. Easy mice never cast. Normal mice cast only on big crowds and often miss. Hard mice cast often and aim well.
+- **Easy, Normal and Hard** change the opponents' income (72%, 82% or 110%), when they place their first building (after 15, 10 or 4 seconds), how often they think, how soon they start countering, and their spells. Easy mice never cast. Normal mice cast only on big crowds and often miss. Hard mice cast often and aim well.
 - **Ready for multiplayer:** the simulation runs in fixed steps of 1/20 s and changes only through commands (build, upgrade, cast). With the same seed and the same commands, two computers play exactly the same match.
 
 ## Buildings and units
@@ -58,9 +58,9 @@ The rules (`app/games/siege/rules.ts`) only use plain ids. Names, characters and
 
 | Rule id | Cost | Unit | Toys (Night Shift) | Mice (Wainscot Clan) |
 | --- | --- | --- | --- | --- |
-| `melee` | 80 | a unit every 11 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
-| `ranged` | 100 | a unit every 14 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
-| `heavy` | 170 | a unit every 22 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
+| `melee` | 80 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
+| `ranged` | 100 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
+| `heavy` | 170 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
 | `tower` | 200 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
 
 Damage by attack (rows) and armour (columns):
@@ -79,7 +79,7 @@ In plain words: **melee beats ranged**, **ranged beats heavy**, and **heavy beat
 - An upgrade costs the building's price (to level 2), then 1.5 times its price (to level 3). Each level gives +30% health and damage.
 - A kill pays 10% of that unit's building price. Destroying a building pays 30% of its price.
 - Each player can have at most 40 units alive at once.
-- Castles have 3000 health and shoot back a little.
+- Castles have 5000 health. Every second they shoot at the three nearest attackers (30 damage each, reach 140).
 
 ## Spells
 
@@ -93,9 +93,10 @@ Each player has three spells with cooldowns, aimed on the board. They start half
 
 ## Controls
 
-- **1 to 4** pick a building, then click a free square in your plot (marked YOU). Hold Shift to place several.
-- **Click an own building** to upgrade it.
+- **Click a square in your plot** (marked YOU) to open its menu. On an empty square, pick a building (or press 1 to 4). On your own building, see its level and upgrade it (or press U).
+- **Quick way:** press 1 to 4 first, then click empty squares. Hold Shift to place several.
 - **Q, W, E** aim a spell, then click the board to cast it.
+- **Space** pauses. You can still open menus and build while paused.
 - **Esc or a right-click** cancels.
 
 ## Later
@@ -171,3 +172,15 @@ Hiren's words: "too 2d", "maybe too small", "the attacks/combat didnt look all t
 - **Towers:** the Humming Top spins and sends out a ring and a crackling bolt. The Sprung Trap jumps when it snaps.
 - **Spells:** Marble Drop is a big marble falling from above, then a shockwave. Patch-Up sends rising plus signs, and Full Wind-Up spins speed dashes.
 - **Shake:** a falling building, a landing marble and heavy counter hits shake the board a little.
+
+## Third round after playing (2 Dec)
+
+Hiren's words: "i should be able to click a tile and choose building", "i dont see how to upgrade my buildings", "pace too still high", "got overrun again pretty fast".
+
+- **A menu on each square.** Clicking a square of your plot opens a menu right there, with the four buildings or the building's level and an Upgrade button. The square gets a gold outline while its menu is open.
+- **Pause** on Space.
+- **Slower again.** Walking is about 20% slower and training about 35% slower than in the second round. Sudden death is at 8:00 and lights on at 10:00.
+- **A calmer start.** The mice place their first building after 15 s on Easy, 10 s on Normal and 4 s on Hard. Your teammate starts at once.
+- **Castles hold longer.** They have 5000 health and fire a volley at the three nearest attackers. Before, a castle fell about 15 s after its first hit. Now there is about a minute between losing your first building and the end.
+- **A bug fixed:** Easy mice earned slightly more than Normal ones. Easy is now 72% and Normal 82%.
+- **Steady test player** (fixed build mix, so-so spells, no countering, with a computer teammate): it wins 11 of 12 on Easy, 5 of 12 on Normal and 0 of 12 on Hard. Equal computer teams end in 4:10 to 5:50.

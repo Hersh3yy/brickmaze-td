@@ -41,6 +41,8 @@ export interface Overlay {
   hoverOk: boolean;
   /** Spell being aimed: circle at the mouse. */
   aim: { spell: SpellKind; radius: number } | null;
+  /** The square whose menu is open, or -1. */
+  selectedCell: number;
 }
 
 const SPELL_COLOUR: Record<SpellKind, string> = { blast: '#F59E0B', heal: '#34D399', rush: '#FDE047' };
@@ -325,7 +327,15 @@ export class SiegeRenderer {
         ctx.fillText('YOU', o.x, o.y - 4);
       }
     }
-    if (overlay.hoverCell >= 0 && (overlay.build || state.buildings.some((b) => b.owner === overlay.human && b.cell === overlay.hoverCell))) {
+    if (overlay.selectedCell >= 0) {
+      const o = plotOrigin(overlay.human);
+      const col = overlay.selectedCell % PLOT_COLS;
+      const row = Math.floor(overlay.selectedCell / PLOT_COLS);
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(o.x + col * PLOT_CELL + 1, o.y + row * PLOT_CELL + 1, PLOT_CELL - 2, PLOT_CELL - 2);
+    }
+    if (overlay.hoverCell >= 0 && overlay.hoverCell !== overlay.selectedCell && (overlay.build || state.buildings.some((b) => b.owner === overlay.human && b.cell === overlay.hoverCell))) {
       const o = plotOrigin(overlay.human);
       const col = overlay.hoverCell % PLOT_COLS;
       const row = Math.floor(overlay.hoverCell / PLOT_COLS);

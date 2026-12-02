@@ -18,7 +18,7 @@ import { ARMOUR_NAMES, ATTACK_NAMES, GAME_TITLE, ROLES, SIDES, SPELL_TEXT, TAGLI
 useHead({ title: `${GAME_TITLE} — a toy-house game` });
 
 const match = useSiegeMatch();
-const { hud, picked, aiming, summary, flash, hint, team } = match;
+const { hud, picked, aiming, summary, flash, hint, menu, paused, team } = match;
 
 const screen = ref<'menu' | 'play'>('menu');
 const difficulty = ref<Difficulty>('normal');
@@ -34,9 +34,9 @@ const DIFFICULTIES: { id: Difficulty; label: string; text: string }[] = [
 ];
 
 const HOW_TO_PLAY = [
-  { title: 'Place buildings', text: 'Each one sends its own unit, over and over. Buildings also raise your income.' },
+  { title: 'Place buildings', text: 'Click a square in your plot and pick one. Each sends its own unit, over and over.' },
   { title: 'Watch and counter', text: 'Melee beats ranged, ranged beats heavy, heavy beats melee. Build what beats theirs.' },
-  { title: 'Tip the fight', text: 'Three spells with cooldowns. Click an own building to upgrade it.' },
+  { title: 'Tip the fight', text: 'Click your building to upgrade it. Three spells on Q, W, E. Space pauses.' },
 ];
 
 const SPELL_KEYS = ['Q', 'W', 'E'];
@@ -76,7 +76,30 @@ const statusLine = computed(() => {
   if (aiming.value) return `Click the board to cast ${side.spells[aiming.value]}. Right-click or Esc to cancel.`;
   if (picked.value) return `Click a free square in your plot (YOU) to place ${side.buildings[picked.value].name}. Hold Shift to place more.`;
   if (hint.value) return hint.value;
-  return 'Pick a building (1 to 4), then click your plot. Spells on Q, W, E.';
+  return 'Click a square in your plot (YOU) to build or upgrade. Spells on Q, W, E. Space pauses.';
+});
+
+/** What the open square menu shows. */
+const menuView = computed(() => {
+  const m = menu.value;
+  if (!m) return null;
+  // Open to the right of the square; in the lower half, grow upwards so it stays on the board.
+  const style = {
+    left: `calc(${m.fx * 100}% + 22px)`,
+    top: `${m.fy * 100}%`,
+    transform: m.fy > 0.5 ? 'translateY(-85%)' : 'translateY(-15%)',
+  };
+  if (!m.building) return { style, building: null };
+  const card = cards.find((c) => c.kind === m.building!.kind)!;
+  const train = BUILDING_STATS[m.building.kind].trainTime;
+  return {
+    style,
+    building: {
+      ...m.building,
+      card,
+      line: train ? `Sends ${card.sends} every ${train} s.` : 'Shoots anything that comes near.',
+    },
+  };
 });
 
 async function begin() {
@@ -198,6 +221,66 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           @pointerdown="match.pointerDown"
           @contextmenu.prevent
         />
+
+        <!-- The square's menu: build on an empty square, upgrade an own building. -->
+        <div
+          v-if="menuView"
+          class="absolute z-10 w-64 rounded-lg bg-[#1D2531]/95 border border-[#3A4D66] shadow-2xl p-2 text-left"
+          :style="menuView.style"
+          @pointerdown.stop
+        >
+          <div class="flex items-center justify-between px-1 pb-1.5">
+            <span class="text-xs font-semibold text-slate-200">{{ menuView.building ? menuView.building.card.name : 'Build here' }}</span>
+            <button type="button" class="text-slate-400 hover:text-white text-sm leading-none px-1 cursor-pointer" aria-label="Close" @click="match.closeMenu()">×</button>
+          </div>
+
+          <div v-if="!menuView.building" class="grid gap-1">
+            <button
+              v-for="c in cards"
+              :key="c.kind"
+              type="button"
+              :disabled="gold < c.cost"
+              class="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-left border border-transparent hover:bg-white/5 hover:border-[#3A4D66] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              @click="match.menuBuild(c.kind)"
+            >
+              <img :src="c.icon" alt="" class="pixel-canvas w-8 h-8 object-contain shrink-0" />
+              <span class="min-w-0 flex-1">
+                <span class="flex items-baseline gap-1.5">
+                  <span class="text-sm font-semibold text-slate-100">{{ c.name }}</span>
+                  <span class="font-mono text-xs text-amber-300 tabular-nums">{{ c.cost }}</span>
+                </span>
+                <span class="block text-[11px] text-slate-400 leading-snug">{{ c.role }}</span>
+              </span>
+              <span class="font-mono text-[10px] text-slate-500 self-start">{{ c.key }}</span>
+            </button>
+          </div>
+
+          <div v-else class="space-y-2 px-1">
+            <div class="flex items-center gap-2">
+              <img :src="menuView.building.card.icon" alt="" class="pixel-canvas w-10 h-10 object-contain shrink-0" />
+              <div class="text-[11px] text-slate-300 leading-snug">
+                <div class="font-semibold text-slate-100">Level {{ menuView.building.level }} of 3</div>
+                <div>{{ menuView.building.line }}</div>
+              </div>
+            </div>
+            <TactileButton
+              v-if="menuView.building.upgradeCost !== null"
+              variant="amber"
+              size="sm"
+              full-width
+              :disabled="gold < menuView.building.upgradeCost"
+              @click="match.menuUpgrade()"
+            >
+              Upgrade to level {{ menuView.building.level + 1 }} · {{ menuView.building.upgradeCost }}
+            </TactileButton>
+            <div v-else class="text-[11px] text-amber-200">Top level.</div>
+            <p class="text-[10px] text-slate-500">Each level: +30% health and damage. Key U upgrades.</p>
+          </div>
+        </div>
+
+        <div v-if="paused" class="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none">
+          <span class="rounded-md bg-[#1D2531] border border-[#3A4D66] px-4 py-2 text-lg font-bold">Paused · Space to go on</span>
+        </div>
       </div>
 
       <div class="w-full max-w-[1200px] text-xs text-slate-300 min-h-[18px]">{{ statusLine }}</div>
@@ -254,8 +337,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </div>
 
       <div class="w-full max-w-[1200px] flex justify-between text-[11px] text-slate-500">
-        <span>Click your own building to upgrade it (up to level 3).</span>
-        <button type="button" class="hover:text-slate-300 cursor-pointer" @click="toMenu">Leave match</button>
+        <span>Click a square in your plot: build on an empty one, upgrade your own (up to level 3).</span>
+        <span class="flex gap-4">
+          <button type="button" class="hover:text-slate-300 cursor-pointer" @click="match.togglePause()">{{ paused ? 'Go on' : 'Pause' }} (Space)</button>
+          <button type="button" class="hover:text-slate-300 cursor-pointer" @click="toMenu">Leave match</button>
+        </span>
       </div>
     </div>
 
