@@ -140,6 +140,8 @@ describe('Hallway Siege simulation', () => {
       ['melee', 'ranged'],
       ['ranged', 'heavy'],
       ['heavy', 'melee'],
+      ['ranged', 'champion'],
+      ['melee', 'artillery'],
     ]
     for (const [winner, loser] of fights) {
       it(`${winner} beats ${loser}`, () => {
@@ -160,6 +162,14 @@ describe('Hallway Siege simulation', () => {
         }
       })
     }
+  })
+
+  it('a champion bites the enemies around its target too', () => {
+    const s = quietMatch()
+    addUnit(s, 'champion', 0, 470, 270)
+    const foes = [addUnit(s, 'melee', 2, 515, 262), addUnit(s, 'melee', 2, 515, 284), addUnit(s, 'melee', 2, 530, 273)]
+    run(s, 20 * 4)
+    expect(foes.filter((f) => f.hp < f.maxHp).length).toBeGreaterThanOrEqual(2)
   })
 
   it('a blast hurts enemies in the circle only, then waits for its cooldown', () => {

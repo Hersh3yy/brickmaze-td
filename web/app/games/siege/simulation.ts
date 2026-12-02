@@ -114,7 +114,7 @@ export type HitPower = 'strong' | 'normal' | 'weak';
 export type ShotStyle = 'unit' | 'tower' | 'castle';
 
 export type Fx =
-  | { kind: 'shot'; style: ShotStyle; power: HitPower; x: number; y: number; x2: number; y2: number; team: TeamId; ttl: number; life: number }
+  | { kind: 'shot'; style: ShotStyle; big: boolean; power: HitPower; x: number; y: number; x2: number; y2: number; team: TeamId; ttl: number; life: number }
   | { kind: 'hit'; power: HitPower; heavy: boolean; x: number; y: number; team: TeamId; ttl: number; life: number }
   | { kind: 'death'; unit: UnitKind; angle: number; x: number; y: number; team: TeamId; ttl: number; life: number }
   | { kind: 'rubble'; x: number; y: number; team: TeamId; ttl: number; life: number }
@@ -442,7 +442,7 @@ function stepBuildings(state: MatchState) {
           b.cooldownLeft = stats.tower.cooldown;
           b.attackAt = state.time;
           const power = strike(state, t, stats.tower.damage * levelMult(b.level), stats.tower.attack, b.owner);
-          state.fx.push({ kind: 'shot', style: 'tower', power, x: b.x, y: b.y - 14, x2: t.x, y2: t.y, team: b.team, ttl: 0.16, life: 0.16 });
+          state.fx.push({ kind: 'shot', style: 'tower', big: false, power, x: b.x, y: b.y - 14, x2: t.x, y2: t.y, team: b.team, ttl: 0.16, life: 0.16 });
         }
       }
     }
@@ -461,7 +461,7 @@ function stepCastles(state: MatchState) {
     c.cooldownLeft = CASTLE.cooldown;
     for (const t of near) {
       const power = strike(state, t, CASTLE.damage, CASTLE.attack, -1);
-      state.fx.push({ kind: 'shot', style: 'castle', power, x: c.x, y: c.y - 30, x2: t.x, y2: t.y, team: c.team, ttl: 0.3, life: 0.3 });
+      state.fx.push({ kind: 'shot', style: 'castle', big: false, power, x: c.x, y: c.y - 30, x2: t.x, y2: t.y, team: c.team, ttl: 0.3, life: 0.3 });
     }
   }
 }
@@ -491,15 +491,26 @@ function stepUnits(state: MatchState) {
       if (u.cooldownLeft <= 0) {
         u.cooldownLeft = s.cooldown;
         u.attackAt = state.time;
-        const power = strike(state, t, s.damage * levelMult(u.level), s.attack, u.owner);
+        const dmg = s.damage * levelMult(u.level);
+        const power = strike(state, t, dmg, s.attack, u.owner);
+        // Splash (artillery) and cleave (champion) hurt the enemies around the target too.
+        const around = s.splash ?? s.cleave;
+        if (around) {
+          const r2 = around * around;
+          for (const o of [...state.units, ...(s.splash ? state.buildings : [])]) {
+            if (o === t || o.team === u.team || o.hp <= 0) continue;
+            if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) strike(state, o, dmg * (s.splashShare ?? 0.5), s.attack, u.owner);
+          }
+        }
         if (s.range > 20) {
-          state.fx.push({ kind: 'shot', style: 'unit', power, x: u.x, y: u.y - 10, x2: t.x, y2: t.y, team: u.team, ttl: 0.3, life: 0.3 });
+          const big = !!s.splash;
+          state.fx.push({ kind: 'shot', style: 'unit', big, power, x: u.x, y: u.y - (big ? 18 : 10), x2: t.x, y2: t.y, team: u.team, ttl: big ? 0.7 : 0.3, life: big ? 0.7 : 0.3 });
         } else {
           // The hit lands on the near edge of the target.
           const d = Math.hypot(t.x - u.x, t.y - u.y) || 1;
           const hx = t.x - ((t.x - u.x) / d) * t.radius * 0.6;
           const hy = t.y - ((t.y - u.y) / d) * t.radius * 0.6;
-          state.fx.push({ kind: 'hit', power, heavy: u.kind === 'heavy', x: hx, y: hy - 6, team: u.team, ttl: 0.3, life: 0.3 });
+          state.fx.push({ kind: 'hit', power, heavy: u.kind === 'heavy' || u.kind === 'champion', x: hx, y: hy - 6, team: u.team, ttl: 0.3, life: 0.3 });
         }
       }
     } else {
@@ -572,7 +583,8 @@ export function step(state: MatchState) {
   if (state.incomeLeft <= 0) {
     state.incomeLeft += ECONOMY.incomeEvery;
     for (const p of state.players) {
-      const mult = p.isComputer ? DIFFICULTY[p.difficulty].incomeMult : 1;
+      const d = DIFFICULTY[p.difficulty];
+      const mult = p.isComputer ? d.incomeMult + d.rampPerMinute * (state.time / 60) : 1;
       p.gold += Math.round(p.income * mult);
     }
   }

@@ -49,6 +49,8 @@ const SPELL_COLOUR: Record<SpellKind, string> = { blast: '#F59E0B', heal: '#34D3
 /** What each team's ranged units spit: cherry stones for the toys, paper wads for the mice. */
 const SHOT_COLOUR: Record<TeamId, [string, string]> = { 0: ['#B3202A', '#F28080'], 1: ['#E9E4D8', '#FFFFFF'] };
 const BOLT_COLOUR: Record<TeamId, string> = { 0: '#9FD8FF', 1: '#FFB38A' };
+/** Artillery: the Tin Titan's red-tipped shell, the Paper Pilot's crumb bomb. */
+const BIG_SHOT_COLOUR: Record<TeamId, [string, string]> = { 0: ['#D64545', '#F8B4B4'], 1: ['#B5773F', '#E8C48A'] };
 /** Hit bursts: a counter lands big and warm, a poor match small and grey. */
 const BURST: Record<HitPower, { rays: number; len: number; colour: string; core: string }> = {
   strong: { rays: 8, len: 11, colour: '#FDBA3B', core: '#FFF4C2' },
@@ -433,6 +435,8 @@ export class SiegeRenderer {
     const bob = !isMouse && step ? 1 : 0;
     const flash = state.time - u.hurtAt < 0.08;
     const feet = y + u.radius * 0.45;
+    // The Paper Pilot glides a little above the floor; its shadow stays on the floor.
+    const lift = u.team === 1 && u.kind === 'artillery' ? 12 + Math.sin(state.time * 3 + u.id) * 2 : 0;
 
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
@@ -440,7 +444,7 @@ export class SiegeRenderer {
     ctx.fill();
 
     const s = modelSprite(ch, u.team, dirOf(u.angle), frame);
-    this.model(s, x, feet - bob, { white: flash });
+    this.model(s, x, feet - bob - lift, { white: flash });
 
     if (u.rushUntil > state.time) {
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
@@ -454,7 +458,7 @@ export class SiegeRenderer {
         ctx.stroke();
       }
     }
-    const top = feet - s.height / RES - 4;
+    const top = feet - lift - s.height / RES - 4;
     if (u.hp < u.maxHp) this.hpBar(x, top, 18, u.hp / u.maxHp, side.colour);
     for (let i = 1; i < u.level; i++) {
       ctx.fillStyle = '#F2D06B';
@@ -545,9 +549,9 @@ export class SiegeRenderer {
         }
         // A thrown or spat projectile on an arc, with a short trail; it bursts on arrival.
         const fly = Math.min(1, t / 0.8);
-        const arc = f.style === 'castle' ? 26 : 12;
-        const [c, l] = f.style === 'castle' ? ['#5FB0E8', '#C4E3FA'] : SHOT_COLOUR[f.team];
-        const r = f.style === 'castle' ? 4 : 2.6;
+        const arc = f.big ? 70 : f.style === 'castle' ? 26 : 12;
+        const [c, l] = f.big ? BIG_SHOT_COLOUR[f.team] : f.style === 'castle' ? ['#5FB0E8', '#C4E3FA'] : SHOT_COLOUR[f.team];
+        const r = f.big ? 5 : f.style === 'castle' ? 4 : 2.6;
         const pos = (k: number) => ({
           x: f.x + (f.x2 - f.x) * k,
           y: f.y + (f.y2 - 6 - f.y) * k - Math.sin(k * Math.PI) * arc,
@@ -574,7 +578,14 @@ export class SiegeRenderer {
           ctx.fillStyle = l;
           ctx.fillRect(p.x - r * 0.5, p.y - r * 0.6, Math.max(1, r * 0.6), Math.max(1, r * 0.6));
         } else {
-          this.burst(f.x2, f.y2 - 6, f.power, (t - 0.8) / 0.2, f.style === 'castle' ? 1.3 : 1);
+          const k = (t - 0.8) / 0.2;
+          if (f.big) {
+            ctx.fillStyle = `rgba(214, 200, 180, ${0.5 * (1 - k)})`;
+            ctx.beginPath();
+            ctx.ellipse(f.x2, f.y2 + 4, 14 + k * 22, (14 + k * 22) * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          this.burst(f.x2, f.y2 - 6, f.power, k, f.big ? 2.4 : f.style === 'castle' ? 1.3 : 1);
         }
         break;
       }

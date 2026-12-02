@@ -11,15 +11,15 @@ export const BOARD_H = 540;
 
 export type TeamId = 0 | 1;
 export type PlayerId = 0 | 1 | 2 | 3;
-export type BuildingKind = 'melee' | 'ranged' | 'heavy' | 'tower';
+export type BuildingKind = 'melee' | 'ranged' | 'heavy' | 'champion' | 'artillery' | 'tower';
 export type UnitKind = Exclude<BuildingKind, 'tower'>;
-export type AttackType = 'blade' | 'shot' | 'crush' | 'spark';
+export type AttackType = 'blade' | 'shot' | 'crush' | 'spark' | 'blast';
 export type ArmourType = 'light' | 'guarded' | 'plated' | 'fort';
 export type SpellKind = 'blast' | 'heal' | 'rush';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
-export const BUILDING_LIST: BuildingKind[] = ['melee', 'ranged', 'heavy', 'tower'];
-export const UNIT_LIST: UnitKind[] = ['melee', 'ranged', 'heavy'];
+export const BUILDING_LIST: BuildingKind[] = ['melee', 'ranged', 'heavy', 'champion', 'artillery', 'tower'];
+export const UNIT_LIST: UnitKind[] = ['melee', 'ranged', 'heavy', 'champion', 'artillery'];
 export const SPELL_LIST: SpellKind[] = ['blast', 'heal', 'rush'];
 
 /** Damage multiplier: DAMAGE_TABLE[attack][armour]. Melee > ranged > heavy > melee. */
@@ -28,6 +28,7 @@ export const DAMAGE_TABLE: Record<AttackType, Record<ArmourType, number>> = {
   shot: { light: 1, guarded: 0.75, plated: 1.75, fort: 0.5 },
   crush: { light: 0.5, guarded: 1.5, plated: 1, fort: 1.5 },
   spark: { light: 1, guarded: 1, plated: 1, fort: 0.25 },
+  blast: { light: 1.25, guarded: 1.25, plated: 0.75, fort: 1.25 },
 };
 
 /** Which unit kind beats which, for the computer player and the in-game hint. */
@@ -35,6 +36,8 @@ export const COUNTER_OF: Record<UnitKind, UnitKind> = {
   ranged: 'melee',
   heavy: 'ranged',
   melee: 'heavy',
+  champion: 'ranged',
+  artillery: 'melee',
 };
 
 export interface UnitStats {
@@ -50,12 +53,27 @@ export interface UnitStats {
   radius: number;
   attack: AttackType;
   armour: ArmourType;
+  /** Champion: also hits every enemy unit this close to its target, for `splashShare` of the damage. */
+  cleave?: number;
+  /** Artillery: hits every enemy (units and buildings) this close to where the shot lands. */
+  splash?: number;
+  splashShare?: number;
 }
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 25, radius: 14, attack: 'blade', armour: 'guarded' },
-  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 22, radius: 13, attack: 'shot', armour: 'light' },
-  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 16, radius: 19, attack: 'crush', armour: 'plated' },
+  melee: { hp: 230, damage: 19, cooldown: 1, range: 6, sight: 120, speed: 21, radius: 14, attack: 'blade', armour: 'guarded' },
+  ranged: { hp: 130, damage: 17, cooldown: 1.2, range: 100, sight: 140, speed: 19, radius: 13, attack: 'shot', armour: 'light' },
+  heavy: { hp: 540, damage: 34, cooldown: 1.6, range: 8, sight: 120, speed: 14, radius: 19, attack: 'crush', armour: 'plated' },
+  // The big ones. Champion: huge, slow, bites everything around its target. Weak to ranged.
+  champion: {
+    hp: 1500, damage: 50, cooldown: 2, range: 10, sight: 130, speed: 12, radius: 26,
+    attack: 'crush', armour: 'plated', cleave: 30, splashShare: 0.6,
+  },
+  // Artillery: lobs a big shot far, hurting everything where it lands. Fragile: melee catches it.
+  artillery: {
+    hp: 320, damage: 38, cooldown: 3, range: 180, sight: 190, speed: 13, radius: 17,
+    attack: 'blast', armour: 'light', splash: 34, splashShare: 0.6,
+  },
 };
 
 export interface BuildingStats {
@@ -68,10 +86,12 @@ export interface BuildingStats {
 }
 
 export const BUILDING_STATS: Record<BuildingKind, BuildingStats> = {
-  melee: { cost: 80, hp: 300, trainTime: 15 },
-  ranged: { cost: 100, hp: 280, trainTime: 19 },
-  heavy: { cost: 170, hp: 380, trainTime: 30 },
-  tower: { cost: 200, hp: 550, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
+  melee: { cost: 80, hp: 300, trainTime: 18 },
+  ranged: { cost: 100, hp: 280, trainTime: 23 },
+  heavy: { cost: 170, hp: 380, trainTime: 36 },
+  champion: { cost: 320, hp: 480, trainTime: 50 },
+  artillery: { cost: 280, hp: 420, trainTime: 42 },
+  tower: { cost: 300, hp: 600, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
 };
 
 export const BUILDING_SIZE = 30;
@@ -112,7 +132,7 @@ export interface SpellStats {
 }
 
 export const SPELL_STATS: Record<SpellKind, SpellStats> = {
-  blast: { cooldown: 40, radius: 40, power: 70 },
+  blast: { cooldown: 28, radius: 46, power: 120 },
   heal: { cooldown: 45, radius: 55, power: 90 },
   rush: { cooldown: 50, radius: 60, power: 0.3, duration: 5 },
 };
@@ -150,16 +170,26 @@ export const BOUNTY_SHARE = { unit: 0.1, building: 0.3 };
  * How the computer plays. `spellEvery`: seconds between looks for a good spell target;
  * `spellCrowd`: how many units a spell must catch before it is worth casting;
  * `aimMiss`: how far off it aims, as a share of the spell's radius; `startAfter`: seconds before
- * the opponents place their first building, so a person has time to look around.
+ * the opponents place their first building, so a person has time to look around;
+ * `rampPerMinute`: income share added every minute, so Hard starts gentler and grows.
  */
 export const DIFFICULTY: Record<
   Difficulty,
-  { incomeMult: number; startAfter: number; thinkEvery: number; counterAfter: number; spellEvery: number; spellCrowd: number; aimMiss: number }
+  {
+    incomeMult: number;
+    rampPerMinute: number;
+    startAfter: number;
+    thinkEvery: number;
+    counterAfter: number;
+    spellEvery: number;
+    spellCrowd: number;
+    aimMiss: number;
+  }
 > = {
   // Easy mice never cast.
-  easy: { incomeMult: 0.72, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
-  normal: { incomeMult: 0.82, startAfter: 10, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
-  hard: { incomeMult: 1.1, startAfter: 4, thinkEvery: 1.6, counterAfter: 50, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
+  easy: { incomeMult: 0.72, rampPerMinute: 0, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
+  normal: { incomeMult: 0.8, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
+  hard: { incomeMult: 0.9, rampPerMinute: 0.06, startAfter: 10, thinkEvery: 1.6, counterAfter: 70, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
 };
 
 /** Each player builds on a small grid of cells next to their team's castle. */

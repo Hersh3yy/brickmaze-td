@@ -61,7 +61,9 @@ The rules (`app/games/siege/rules.ts`) only use plain ids. Names, characters and
 | `melee` | 80 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
 | `ranged` | 100 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
 | `heavy` | 170 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
-| `tower` | 200 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
+| `champion` | 320 | a unit every 50 s, 1500 health, bites around its target, Crush attack, Plated armour | **Rex Pen** sends Big Rexes | **Rat Throne** sends Cellar Kings |
+| `artillery` | 280 | a unit every 42 s, 320 health, reach 180, splash, Blast attack, Light armour | **Mech Hangar** sends Tin Titans | **Paper Mill** sends Paper Pilots |
+| `tower` | 300 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
 
 Damage by attack (rows) and armour (columns):
 
@@ -184,3 +186,16 @@ Hiren's words: "i should be able to click a tile and choose building", "i dont s
 - **Castles hold longer.** They have 5000 health and fire a volley at the three nearest attackers. Before, a castle fell about 15 s after its first hit. Now there is about a minute between losing your first building and the end.
 - **A bug fixed:** Easy mice earned slightly more than Normal ones. Easy is now 72% and Normal 82%.
 - **Steady test player** (fixed build mix, so-so spells, no countering, with a computer teammate): it wins 11 of 12 on Easy, 5 of 12 on Normal and 0 of 12 on Hard. Equal computer teams end in 4:10 to 5:50.
+
+## Fourth round: the T-Rex and the mech (2 Dec)
+
+Hiren's words: "still overwhelmed fast on hard... but then when all towers fully upgraded i overwhelm them", "marble drop is weak and too long cd", "i want a T-Rex and a gundam unit creators", "pace can be slower, towers should be more expensive".
+
+- **Two new buildings per side.** The mech is our own design, not the Gundam toy line: a wind-up tin mech with a missile pod, a cannon and a brass key.
+  - `champion`: huge and slow, and bites every unit near its target. Ranged beats it. The toys get the Rex Pen, which sends Big Rex (a green plastic T-Rex). The mice get the Rat Throne, which sends Cellar Kings (the crowned rat, like Old Gnawbone).
+  - `artillery`: lobs big shots far, hurting everything where they land, buildings too. Melee beats it. The toys get the Mech Hangar, which sends Tin Titans. The mice get the Paper Mill, which sends Paper Pilots (from Lights Out), gliding above the floor and dropping crumb bombs.
+- **Numbers.** Champion: 320 to build, a unit every 50 s, 1500 health. Artillery: 280, every 42 s, reach 180, Blast attack. Seeded tests check that ranged beats the champion and melee beats the artillery in an even fight.
+- **Hard has a new curve.** The mice start at 90% income and grow 6% every minute. They wait 10 s before their first building and start countering at 1:10. Hard is gentler early and keeps up with a fully upgraded player later. Normal grows 2% a minute.
+- **Marble Drop:** 120 damage (was 70), a cooldown of 28 s (was 40), and a slightly wider circle.
+- **Slower again,** with dearer towers. Walking is about 15% slower and training about 20% slower. Towers cost 300.
+- **Steady test player:** it wins 10 of 12 on Easy, 3 of 12 on Normal and 1 of 12 on Hard. It never builds the new kinds, but the computer does after two minutes. On Hard, its first building now falls around 3:10 instead of 2:30. Equal computer teams end in 5:30 to 9:45.

@@ -76,7 +76,7 @@ const statusLine = computed(() => {
   if (aiming.value) return `Click the board to cast ${side.spells[aiming.value]}. Right-click or Esc to cancel.`;
   if (picked.value) return `Click a free square in your plot (YOU) to place ${side.buildings[picked.value].name}. Hold Shift to place more.`;
   if (hint.value) return hint.value;
-  return 'Click a square in your plot (YOU) to build or upgrade. Spells on Q, W, E. Space pauses.';
+  return 'Click a square in your plot (YOU) to build or upgrade (or press 1 to 6). Spells on Q, W, E. Space pauses.';
 });
 
 /** What the open square menu shows. */
@@ -294,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           <div class="text-[11px] text-slate-400">+{{ Math.round(hud?.income ?? 0) }} every 5 s</div>
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
           <button v-for="c in cards" :key="c.kind" type="button" :class="cardClass(c.kind, c.cost)" @click="match.pickBuilding(c.kind)">
             <img :src="c.icon" alt="" class="pixel-canvas w-10 h-10 object-contain shrink-0" />
             <div class="min-w-0">

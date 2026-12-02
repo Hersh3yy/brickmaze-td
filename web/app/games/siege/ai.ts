@@ -39,7 +39,7 @@ function freeCells(state: MatchState, p: PlayerState, front: boolean): number[] 
 }
 
 function enemyMix(state: MatchState, p: PlayerState): Record<UnitKind, number> {
-  const mix: Record<UnitKind, number> = { melee: 0, ranged: 0, heavy: 0 };
+  const mix: Record<UnitKind, number> = { melee: 0, ranged: 0, heavy: 0, champion: 0, artillery: 0 };
   for (const u of state.units) if (u.team !== p.team) mix[u.kind] += 1;
   for (const b of state.buildings) if (b.team !== p.team && b.kind !== 'tower') mix[b.kind as UnitKind] += 3;
   return mix;
@@ -62,8 +62,10 @@ function chooseBuilding(state: MatchState, p: PlayerState): BuildingKind {
     for (const k of UNIT_LIST) if (mix[k] > mix[top]) top = k;
     if (mix[top] > 0) return COUNTER_OF[top];
   }
-  // Heavy units are pricey, so they come up a bit less often in the plain mix.
-  return pick<BuildingKind>(state, ['melee', 'melee', 'ranged', 'ranged', 'heavy']);
+  // Pricey kinds come up less often in the plain mix; the big ones only after two minutes.
+  const mix: BuildingKind[] = ['melee', 'melee', 'ranged', 'ranged', 'heavy'];
+  if (state.time > 120) mix.push('champion', 'artillery');
+  return pick<BuildingKind>(state, mix);
 }
 
 function thinkBuild(state: MatchState, p: PlayerState, out: Command[]) {

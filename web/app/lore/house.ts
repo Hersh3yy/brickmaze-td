@@ -191,6 +191,74 @@ const SPRUNG_TRAP: SpriteGrid = [
   '................',
 ];
 
+/** Big Rex: a large green plastic T-Rex, jaws open, tiny arms, painted spots on its back. */
+const BIG_REX_MODEL: VoxelBuild = {
+  size: [27, 14, 19],
+  sculpt(s, frame) {
+    const step = frame === 0 ? 0.5 : -0.5;
+    for (const [y, dx] of [
+      [4.4, step],
+      [9.6, -step],
+    ] as const) {
+      s.rod(11 + dx, y, 0.8, 11.5, y, 7, 1.7, 'G');
+      s.ell(12.6 + dx, y, 0.7, 2.2, 1.3, 0.7, 'H');
+    }
+    s.ell(11.5, 7, 9.2, 5.8, 3.7, 3.9, 'G');
+    s.ell(12, 7, 7.6, 4.2, 2.6, 2, 'B');
+    s.rod(7, 7, 9.6, 2, 7, 6.2, 2.3, 'G');
+    s.rod(2.2, 7, 6.3, 0.8, 7, 4.6, 1.2, 'G');
+    s.rod(15.5, 7, 11, 18.5, 7, 14, 2.3, 'G');
+    s.ell(21, 7, 15.2, 3.4, 2.5, 2.3, 'G');
+    s.ell(24, 7, 14.6, 2.3, 2, 1.5, 'G');
+    s.ell(23, 7, 12.6, 2.6, 1.8, 0.8, 'H');
+    for (const x of [22.3, 23.6, 24.9]) {
+      s.ell(x, 5.6, 13.3, 0.3, 0.3, 0.45, 'X');
+      s.ell(x, 8.4, 13.3, 0.3, 0.3, 0.45, 'X');
+    }
+    s.ell(21.6, 5.2, 16.2, 0.5, 0.4, 0.5, 'E');
+    s.ell(21.6, 8.8, 16.2, 0.5, 0.4, 0.5, 'E');
+    s.rod(16, 5, 9.8, 17.6, 4.6, 8.3, 0.6, 'G');
+    s.rod(16, 9, 9.8, 17.6, 9.4, 8.3, 0.6, 'G');
+    for (const x of [8.5, 11, 13.5]) s.ell(x, 7, 12.8, 1.1, 1.4, 0.6, 'C');
+  },
+};
+
+/**
+ * Tin Titan: a wind-up toy mech (our own design): boxy tin legs, a painted chest, a
+ * missile pod on one shoulder and a long cannon on the other, a visor, and a big brass
+ * winding key on its back.
+ */
+const TIN_TITAN_MODEL: VoxelBuild = {
+  size: [16, 16, 24],
+  scale: 1.25,
+  sculpt(s, frame) {
+    const step = frame === 0 ? 0.6 : -0.6;
+    s.box(5 + step, 3.8, 0, 9.4 + step, 6.4, 1.4, 'i');
+    s.box(5 - step, 9.6, 0, 9.4 - step, 12.2, 1.4, 'i');
+    s.rod(7 + step / 2, 5.1, 1.4, 7, 5.6, 7.4, 1.3, 'N');
+    s.rod(7 - step / 2, 10.9, 1.4, 7, 10.4, 7.4, 1.3, 'N');
+    s.box(5.4, 4.6, 7.2, 8.8, 11.4, 8.6, 'i');
+    s.box(4.8, 4, 8.6, 10, 12, 14.2, 'C');
+    s.box(9.6, 6, 10, 10.4, 10, 13, 'N');
+    for (const z of [10.6, 11.8]) s.box(9.9, 6.6, z, 10.5, 9.4, z + 0.3, 'i');
+    s.ell(7.4, 3, 13.8, 1.9, 1.7, 1.7, 'i');
+    s.ell(7.4, 13, 13.8, 1.9, 1.7, 1.7, 'i');
+    s.rod(7.6, 2.6, 13, 9, 2.2, 9.4, 0.9, 'N');
+    s.rod(7.6, 13.4, 13, 9, 13.8, 9.4, 0.9, 'N');
+    s.ell(9.3, 2.1, 8.8, 0.9, 0.9, 0.9, 'i');
+    s.ell(9.3, 13.9, 8.8, 0.9, 0.9, 0.9, 'i');
+    s.box(5.2, 1.4, 14.8, 9.4, 4.2, 17.2, 'F');
+    for (const y of [2.1, 3.4]) for (const z of [15.4, 16.5]) s.ell(9.5, y, z, 0.3, 0.4, 0.4, 'Y');
+    s.rod(5.2, 13.4, 15.6, 13.6, 13.4, 16.2, 0.9, 't');
+    s.box(6.2, 6.4, 14.2, 9.2, 9.6, 17, 'T');
+    s.box(8.9, 6.8, 15.2, 9.4, 9.2, 16, 'Y');
+    s.rod(7, 8, 17, 7, 8, 19.4, 0.25, 'N');
+    s.ell(7, 8, 19.6, 0.5, 0.5, 0.5, 'F');
+    s.rod(4.8, 8, 11.4, 3.2, 8, 11.4, 0.5, 'K');
+    s.ell(2.6, 8, 11.4, 0.5, 1.9, 1.3, 'K');
+  },
+};
+
 /** Toys of the house: the Night Shift. */
 export const TOYS = {
   clockworkCorporal: {
@@ -220,6 +288,20 @@ export const TOYS = {
     frames: [HUMMING_TOP],
     model: vt.pulse,
     palette: { o: INK, R: '#E8553E', W: '#F8F1E4', D: '#2B6CB0', L: '#63B3ED', K: '#B8860B' },
+  },
+  bigRex: {
+    name: 'Big Rex',
+    about: 'A big plastic T-Rex. Slow, loud, and it bites everything near what it bites.',
+    frames: [LONGNECK],
+    palette: { o: INK, B: '#4F8A3A', L: '#9BC97A', D: '#2F5A22', E: INK },
+    model: BIG_REX_MODEL,
+  },
+  tinTitan: {
+    name: 'Tin Titan',
+    about: 'A wind-up toy mech. It lobs big shots from far away and wobbles when it walks.',
+    frames: [TIPPER_TRUCK],
+    palette: { o: INK, Y: '#C9CFD8', L: '#F4F6F9', R: '#5FB0E8', D: '#2F6FA0', W: '#F2C230', K: '#2A2A30', k: '#8B8B95' },
+    model: TIN_TITAN_MODEL,
   },
 } satisfies Record<string, Character>;
 
@@ -255,6 +337,20 @@ export const CLAN = {
     frames: lo.creeps.boss.map(uncrowned),
     palette: lo.creepPalettes.boss,
     model: without(vc.boss, 'Y'),
+  },
+  cellarKing: {
+    name: 'Cellar King',
+    about: 'The biggest rat in the walls, in a bottle-cap crown. Old Gnawbone was one.',
+    frames: lo.creeps.boss,
+    palette: lo.creepPalettes.boss,
+    model: { ...vc.boss, scale: 1.3 },
+  },
+  paperPilot: {
+    name: 'Paper Pilot',
+    about: 'A mouse in brass goggles on a folded paper plane, dropping crumb bombs.',
+    frames: lo.creeps.flier,
+    palette: lo.creepPalettes.flier,
+    model: vc.flier,
   },
   sprungTrap: {
     name: 'Sprung Trap',

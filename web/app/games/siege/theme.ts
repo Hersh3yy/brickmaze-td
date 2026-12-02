@@ -28,6 +28,8 @@ export const SIDES: Record<TeamId, SideTheme> = {
       melee: { name: 'Soldier Tin', sends: 'Clockwork Corporals', character: TOYS.clockworkCorporal },
       ranged: { name: 'Dino Den', sends: 'Longnecks', character: TOYS.longneck },
       heavy: { name: 'Toy Garage', sends: 'Tipper Trucks', character: TOYS.tipperTruck },
+      champion: { name: 'Rex Pen', sends: 'Big Rexes', character: TOYS.bigRex },
+      artillery: { name: 'Mech Hangar', sends: 'Tin Titans', character: TOYS.tinTitan },
       tower: { name: 'Humming Top', sends: '', character: TOYS.hummingTop },
     },
     spells: { blast: 'Marble Drop', heal: 'Patch-Up', rush: 'Full Wind-Up' },
@@ -42,6 +44,8 @@ export const SIDES: Record<TeamId, SideTheme> = {
       melee: { name: 'Crumb Burrow', sends: 'Scamps', character: CLAN.scamp },
       ranged: { name: 'Straw Loft', sends: 'Spitballers', character: CLAN.spitballer },
       heavy: { name: 'Cellar Hollow', sends: 'Gnawers', character: CLAN.gnawer },
+      champion: { name: 'Rat Throne', sends: 'Cellar Kings', character: CLAN.cellarKing },
+      artillery: { name: 'Paper Mill', sends: 'Paper Pilots', character: CLAN.paperPilot },
       tower: { name: 'Sprung Trap', sends: '', character: CLAN.sprungTrap },
     },
     spells: { blast: 'Crumb Bomb', heal: 'Lick Wounds', rush: 'Squeak Rally' },
@@ -55,6 +59,8 @@ export const ROLES: Record<BuildingKind, string> = {
   melee: 'Cheap and quick. Beats ranged up close.',
   ranged: 'Fragile, long reach. Beats heavy.',
   heavy: 'Slow and tough. Beats melee, smashes buildings.',
+  champion: 'Huge and slow. Bites everything around it. Ranged beats it.',
+  artillery: 'Lobs big shots far, hurting groups and buildings. Melee beats it.',
   tower: 'Never moves. Shoots anything near it.',
 };
 
@@ -69,6 +75,7 @@ export const ATTACK_NAMES: Record<AttackType, string> = {
   shot: 'Shot',
   crush: 'Crush',
   spark: 'Spark',
+  blast: 'Blast',
 };
 
 export const ARMOUR_NAMES: Record<ArmourType, string> = {

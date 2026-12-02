@@ -311,7 +311,7 @@ export function useSiegeMatch() {
       return;
     }
     const existing = state.buildings.some((x) => x.owner === HUMAN && x.cell === cell);
-    // Quick way for pros: a building picked with 1 to 4 goes straight onto an empty square.
+    // Quick way for pros: a building picked with 1 to 6 goes straight onto an empty square.
     if (picked.value && !existing) {
       sendCommand(state, { kind: 'build', player: HUMAN, cell, building: picked.value });
       if (!ev.shiftKey) picked.value = null;
