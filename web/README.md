@@ -60,7 +60,7 @@ visit sessions, so one session's timeline reads as the story of a run. Data is f
 | Event | Fires in | Data |
 | --- | --- | --- |
 | `match-start` | `startMatch()` in `pages/index.vue` | difficulty, map, world, theme |
-| `wave-end` | `simEvents.waveCleared` in `useArenaMatch.ts`, every wave incl. the last | wave, difficulty, livesLeft, livesLost, gold, pathLength, towers, elites, synergies, seconds, gameSeconds, speed, endless |
+| `wave-end` | `simEvents.waveCleared` in `useArenaMatch.ts`, every wave incl. the last | wave, difficulty, livesLeft, livesLost, gold, pathLength, towers, elites, synergies, seconds, gameSeconds, buildSeconds, speed, endless |
 | `match-end` | `finishMatch()` in `useArenaMatch.ts` (win or loss) | won, difficulty, map, wavesCleared, kills, synergies, longestPath, minutes, speed, towersBuilt, upgrades, elitesBuilt, sells, rerolls, fusions, relocates |
 | `match-quit` | leaving `/play` (unmount or `pagehide`) before the match ended, once | wave, phase, minutes, speed |
 | `endless-continue` | `continueEndless()` | wave, difficulty |
@@ -71,4 +71,7 @@ The action totals in `match-end` are plain counters in `useArenaMatch.ts`, not r
 the same frame-rate reason as the rest of the match state. `seconds` and `minutes` are
 real time. `gameSeconds` is the wave's combat time at 1x (real time times the speed
 multiplier), so `gameSeconds / seconds` is the average multiplier during the wave. `speed`
-is the multiplier (1, 2 or 3) at the moment the event fires.
+is the multiplier (1, 2 or 3) at the moment the event fires. `buildSeconds` is the real
+time from the start of the build phase (match start or the previous wave clear) until
+Send, so `buildSeconds` against `seconds` shows how a turn splits into building and
+watching. A player who leaves the tab open mid-build inflates it.

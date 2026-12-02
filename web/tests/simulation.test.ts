@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DIFFICULTY_DEFS, getWaveDefinition } from '~/game/domain/constants'
+import {
+  DIFFICULTY_DEFS,
+  GREAT_HORDE_COUNT,
+  WAVE_LENGTH_MULT,
+  getWaveDefinition,
+} from '~/game/domain/constants'
 import { computeMazePath, createInitialGrid } from '~/game/domain/pathfinding'
 import {
   beginWave,
@@ -149,14 +154,35 @@ describe('wave specials', () => {
   })
 
   it('makes the wave before every boss a horde with double the creeps', () => {
-    // Pre-boss waves are always the swift kind: 14 + min(14, wave/2) creeps, doubled.
-    for (const w of [4, 9, 14, 19, 24, 29]) {
+    // Pre-boss waves are always the swift kind: 14 + min(14, wave/2) creeps, lengthened, then doubled.
+    for (const w of [4, 14, 24]) {
       const def = getWaveDefinition(w)
       expect(def.horde).toBe(true)
-      expect(def.count).toBe(2 * (14 + Math.min(14, Math.floor(w * 0.5))))
+      expect(def.greatHorde).toBeUndefined()
+      expect(def.count).toBe(2 * Math.round(WAVE_LENGTH_MULT * (14 + Math.min(14, Math.floor(w * 0.5)))))
     }
     expect(getWaveDefinition(8).horde).toBeUndefined()
     expect(getWaveDefinition(10).horde).toBeUndefined()
+  })
+
+  it('makes the horde before every 10th wave a great horde of a hundred', () => {
+    for (const w of [9, 19, 29]) {
+      const def = getWaveDefinition(w)
+      expect(def.horde).toBe(true)
+      expect(def.greatHorde).toBe(true)
+      expect(def.count).toBe(GREAT_HORDE_COUNT)
+    }
+  })
+
+  it('lengthens plain waves without making them much tougher in total', () => {
+    // Wave 1 is plain: 12 creeps of 78 HP (times the difficulty's hpMult), now 1.5x the
+    // creeps at 1/1.5 the health each.
+    const plainTotal = 12 * Math.round(78 * DIFFICULTY_DEFS.standard.hpMult)
+    const def = getWaveDefinition(1)
+    expect(def.count).toBe(18)
+    const total = def.count * def.hp
+    expect(total).toBeGreaterThan(plainTotal * 0.97)
+    expect(total).toBeLessThan(plainTotal * 1.03)
   })
 
   function startWave(wave: number) {
@@ -321,5 +347,32 @@ describe('fliers, Arcane and the Harpoon', () => {
     const plainVsArmor = fight('normal', 'repeater', undefined, 0.5).damage
     const arcaneVsArmor = fight('normal', 'repeater', 'purple', 0.5).damage
     expect(arcaneVsArmor).toBeGreaterThan(plainVsArmor * 1.6)
+  })
+})
+
+describe('boss army', () => {
+  it('sends the army first and the boss last', () => {
+    const def = getWaveDefinition(5)
+    expect(def.trait).toBe('boss')
+    expect(def.army!.count).toBeGreaterThan(30)
+    const grid = createInitialGrid('crossroad')
+    const path = computeMazePath(grid, 'crossroad').path
+    const sim = createSimState(path.length)
+    const total = beginWave(sim, 5, 'standard')
+    expect(total).toBe(def.army!.count + def.count)
+    const world: SimWorld = {
+      grid, phase: 'COMBAT', wave: 5, difficulty: 'standard', endlessMode: false,
+      lives: 20, gold: 0, towers: [], path, speed: 1,
+    }
+    let order: string[] = []
+    for (let step = 0; step < 60 * 120 && sim.spawnQueueLeft > 0; step++) {
+      const before = sim.creeps.length
+      stepSimulation(sim, world, 1 / 60, step * 16, {}, mulberry32(5))
+      // Leaks remove creeps too, so only read new ones off the end.
+      if (sim.creeps.length > before) order.push(...sim.creeps.slice(before).map((c) => c.trait))
+    }
+    expect(order.length).toBe(total)
+    expect(order.slice(0, def.army!.count).every((t) => t === 'normal')).toBe(true)
+    expect(order.at(-1)).toBe('boss')
   })
 })

@@ -349,6 +349,10 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   // match-quit. Player actions are counted here and sent once, with match-end.
   let matchStartedAt = performance.now();
   let waveStartedAt = 0;
+  /** When the current build phase began (match start or the last wave clear). */
+  let buildStartedAt = performance.now();
+  /** Real seconds the player spent building before sending the current wave. */
+  let waveBuildSeconds = 0;
   /** Combat time of the current wave in game seconds (real time x speed multiplier). */
   let waveGameSeconds = 0;
   let quitSent = false;
@@ -365,6 +369,8 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   function resetAnalytics() {
     matchStartedAt = performance.now();
     waveStartedAt = 0;
+    buildStartedAt = performance.now();
+    waveBuildSeconds = 0;
     quitSent = false;
     for (const key of Object.keys(counts) as (keyof typeof counts)[]) counts[key] = 0;
   }
@@ -438,9 +444,13 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
         // average multiplier, `speed` is the multiplier at the end of the wave.
         seconds: Math.round((performance.now() - waveStartedAt) / 1000),
         gameSeconds: Math.round(waveGameSeconds),
+        // Real seconds spent building before this wave was sent. Set against `seconds`,
+        // it shows how much of a turn is building versus watching.
+        buildSeconds: waveBuildSeconds,
         speed: speed.value,
         endless: endlessMode.value,
       });
+      buildStartedAt = performance.now();
       if (final) {
         void finishMatch(true, clearedWave);
         return;
@@ -638,6 +648,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
     if (phase.value !== 'BUILD_MANAGE') return;
     const count = beginWave(sim, wave.value, difficulty);
     waveStartedAt = performance.now();
+    waveBuildSeconds = Math.round((waveStartedAt - buildStartedAt) / 1000);
     waveGameSeconds = 0;
     waveTotalCreepsUi.value = count;
     creepsRemainingUi.value = count;

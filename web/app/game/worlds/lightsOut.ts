@@ -7,6 +7,7 @@ import {
   VANGUARD_SPEED_BONUS,
   WARDEN_REGEN_PER_SEC,
   HORDE_COUNT_MULT,
+  GREAT_HORDE_COUNT,
 } from '../domain/constants';
 
 /**
@@ -624,6 +625,11 @@ export const lightsOut: WorldDefinition = {
       label: 'Stampede',
       detail: `Right before the big one, ${HORDE_COUNT_MULT}× as many mice pour out of the walls. Crumbs for everyone.`,
     },
+    greatHorde: {
+      label: 'Great Stampede',
+      detail: `Before every 10th night, ${GREAT_HORDE_COUNT} mice pour out of the walls in one long scurry. Splash and chain traps feast; a long maze pays off.`,
+    },
+    bossArmy: 'The clan scurries in first to soak your traps, then the boss waddles after.',
   },
   sprites,
 };

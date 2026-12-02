@@ -26,6 +26,8 @@ import {
   VANGUARD_SPEED_BONUS,
   WARDEN_REGEN_PER_SEC,
   getWaveDefinition,
+  BOSS_ARMY_GAP,
+  waveCreepTotal,
 } from './constants';
 import { computeTileModifiers } from './synergy';
 import type {
@@ -134,7 +136,7 @@ export function resetSimState(sim: SimState, longestPathSeen = 0): void {
 /** Queues the creeps of `world.wave`. Returns how many will spawn. */
 export function beginWave(sim: SimState, wave: number, difficulty: DifficultyId): number {
   const waveDef = getWaveDefinition(wave, difficulty);
-  const total = waveDef.count + (waveDef.modifier === 'escort' ? 2 : 0);
+  const total = waveCreepTotal(waveDef);
   sim.spawnQueueLeft = total;
   sim.spawnTimer = 0.2;
   sim.waveSpawned = 0;
@@ -606,6 +608,9 @@ export function stepSimulation(
     const startTile = world.path[0];
     if (sim.spawnTimer <= 0 && startTile) {
       const index = sim.waveSpawned;
+      // Boss waves send their army first, then the boss.
+      const army = waveDef.army && index < waveDef.army.count ? waveDef.army : undefined;
+      const spec = army ?? waveDef;
       const hero =
         waveDef.modifier === 'escort'
           ? index === 0
@@ -614,20 +619,20 @@ export function stepSimulation(
               ? ('warden' as const)
               : undefined
           : undefined;
-      const hp = waveDef.hp * sim.rallyMult * (hero ? HERO_HP_MULT : 1);
+      const hp = spec.hp * sim.rallyMult * (hero ? HERO_HP_MULT : 1);
       sim.creeps.push({
         id: nextUid('cr'),
         wave: world.wave,
-        trait: waveDef.trait,
+        trait: spec.trait,
         x: startTile.x * TILE_SIZE + TILE_SIZE / 2,
         y: startTile.y * TILE_SIZE + TILE_SIZE / 2,
-        path: waveDef.trait === 'flier' ? flightPathFor(world.grid).slice() : world.path.slice(),
+        path: spec.trait === 'flier' ? flightPathFor(world.grid).slice() : world.path.slice(),
         pathIndex: 1,
         hp,
         maxHp: hp,
-        speed: waveDef.speed,
-        armor: waveDef.armor,
-        bounty: hero ? waveDef.bounty * HERO_BOUNTY_MULT : waveDef.bounty,
+        speed: spec.speed,
+        armor: spec.armor,
+        bounty: hero ? spec.bounty * HERO_BOUNTY_MULT : spec.bounty,
         slowTimer: 0,
         slowFactor: 0,
         poisonTimer: 0,
@@ -637,12 +642,16 @@ export function stepSimulation(
         shredTimer: 0,
         pinTimer: 0,
         animTime: rng() * 6,
-        radius: waveDef.trait === 'boss' ? 13 : hero ? 11 : 8,
+        radius: spec.trait === 'boss' ? 13 : hero ? 11 : 8,
         hero,
       });
       sim.waveSpawned += 1;
       sim.spawnQueueLeft -= 1;
-      sim.spawnTimer = waveDef.spawnInterval;
+      sim.spawnTimer = army
+        ? index === army.count - 1
+          ? BOSS_ARMY_GAP
+          : army.spawnInterval
+        : waveDef.spawnInterval;
     }
   }
 

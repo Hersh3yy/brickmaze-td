@@ -272,6 +272,21 @@ export interface WaveDefinition {
   modifier?: WaveModifier;
   /** The wave before a boss: double the creeps. Can carry a modifier on top. */
   horde?: boolean;
+  /** The horde before every 10th wave: about a hundred frail creeps. */
+  greatHorde?: boolean;
+  /** Boss waves: creeps that walk in before the boss. */
+  army?: WaveArmy;
+}
+
+/** The creeps a boss sends ahead of itself. */
+export interface WaveArmy {
+  trait: CreepTrait;
+  count: number;
+  hp: number;
+  speed: number;
+  armor: number;
+  bounty: number;
+  spawnInterval: number;
 }
 
 export interface PlayerStats {
