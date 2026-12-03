@@ -117,7 +117,7 @@ export const ECONOMY = {
   incomeEvery: 5,
   baseIncome: 12,
   /** Part of a building's price added to its owner's income for good. */
-  buildingIncomeShare: 0.1,
+  buildingIncomeShare: 0.06,
   /** Living units per player, to keep the board readable and the frame rate up. */
   unitCap: 40,
 };
@@ -170,7 +170,38 @@ export function levelMult(level: number): number {
 }
 
 /** Gold for a kill, so the team that wins fights can build more and push. */
-export const BOUNTY_SHARE = { unit: 0.1, building: 0.3 };
+export const BOUNTY_SHARE = { unit: 0.07, building: 0.15 };
+
+/**
+ * Gold that stays useful all match.
+ * - Send now: a building finishes the unit it is training at once and starts the next one
+ *   from scratch, for a share of its price (more at higher levels, since the unit is
+ *   stronger). At most one extra unit per training cycle; still limited by the unit cap.
+ * - Repair: heal your team's castle; each repair by the same player costs a bit more.
+ */
+export const SEND_NOW_SHARE = 0.5;
+export const REPAIR = { hp: 500, cost: 150, costStep: 50 };
+
+export function sendNowCost(kind: BuildingKind, level: number): number {
+  return Math.round(BUILDING_STATS[kind].cost * SEND_NOW_SHARE * levelMult(level));
+}
+
+/** Recharge: pay to make a spell ready at once; each recharge of that spell costs more. */
+export const RECHARGE = { cost: 120, costStep: 60 };
+
+export function rechargeCost(done: number): number {
+  return RECHARGE.cost + RECHARGE.costStep * done;
+}
+
+export function repairCost(repairsDone: number): number {
+  return REPAIR.cost + REPAIR.costStep * repairsDone;
+}
+
+/**
+ * Home ground: units fighting near their own castle hit harder and take less damage, so a
+ * small lead does not roll straight through to the castle. It covers the plots.
+ */
+export const HOME = { radius: 230, damage: 1.15, taken: 0.9 };
 
 /**
  * How the computer plays. `spellEvery`: seconds between looks for a good spell target;

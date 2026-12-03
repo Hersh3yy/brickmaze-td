@@ -28,7 +28,12 @@ import {
   castlePos,
   cellCenter,
   levelMult,
+  rechargeCost,
+  repairCost,
+  sendNowCost,
   upgradeCost,
+  HOME,
+  REPAIR,
   type ArmourType,
   type AttackType,
   type BuildingKind,
@@ -109,6 +114,10 @@ export interface PlayerState {
   spellCooldown: Record<SpellKind, number>;
   thinkLeft: number;
   spellThinkLeft: number;
+  /** Castle repairs this player bought; each one costs a bit more. */
+  repairs: number;
+  /** Spell recharges bought, per spell; each one costs a bit more. */
+  recharges: Record<SpellKind, number>;
   /** Totals for the end screen. */
   built: number;
   sent: number;
@@ -130,12 +139,18 @@ export type Fx =
 export type Command =
   | { kind: 'build'; player: PlayerId; cell: number; building: BuildingKind }
   | { kind: 'cast'; player: PlayerId; spell: SpellKind; x: number; y: number }
-  | { kind: 'upgrade'; player: PlayerId; building: number };
+  | { kind: 'upgrade'; player: PlayerId; building: number }
+  | { kind: 'sendNow'; player: PlayerId; building: number }
+  | { kind: 'repair'; player: PlayerId }
+  | { kind: 'recharge'; player: PlayerId; spell: SpellKind };
 
 export type SimEvent =
   | { kind: 'built'; player: PlayerId; building: BuildingKind }
   | { kind: 'upgraded'; player: PlayerId; level: number }
-  | { kind: 'rejected'; player: PlayerId; reason: 'gold' | 'cell' | 'cooldown' | 'level' }
+  | { kind: 'rejected'; player: PlayerId; reason: 'gold' | 'cell' | 'cooldown' | 'level' | 'cap' | 'full' }
+  | { kind: 'sentNow'; player: PlayerId }
+  | { kind: 'repaired'; player: PlayerId }
+  | { kind: 'recharged'; player: PlayerId; spell: SpellKind }
   | { kind: 'spell'; player: PlayerId; spell: SpellKind }
   | { kind: 'buildingLost'; player: PlayerId }
   | { kind: 'castleHit'; team: TeamId }
@@ -209,7 +224,7 @@ export function createMatch(opts: MatchOptions): MatchState {
       team,
       isComputer: !humans.includes(id),
       difficulty: team === humanTeam ? 'normal' : enemyDifficulty,
-      earnsByDifficulty: team !== humanTeam,
+      earnsByDifficulty: humans.length > 0 && team !== humanTeam,
       gold: ECONOMY.startGold,
       income: ECONOMY.baseIncome,
       spellCooldown,
@@ -217,6 +232,8 @@ export function createMatch(opts: MatchOptions): MatchState {
       // teammates start at once. Spread out so they do not all act on the same tick.
       thinkLeft: (team === humanTeam ? 0.6 : DIFFICULTY[enemyDifficulty].startAfter) + id * 0.35,
       spellThinkLeft: 1 + id * 0.25,
+      repairs: 0,
+      recharges: { blast: 0, heal: 0, rush: 0 },
       built: 0,
       sent: 0,
       kills: 0,
@@ -293,6 +310,61 @@ function applyCommand(state: MatchState, cmd: Command) {
     state.events.push({ kind: 'built', player: cmd.player, building: cmd.building });
     return;
   }
+  if (cmd.kind === 'sendNow') {
+    const b = state.buildings.find((x) => x.id === cmd.building && x.owner === cmd.player);
+    if (!b || b.kind === 'tower') return;
+    const cost = sendNowCost(b.kind, b.level);
+    if (state.units.filter((u) => u.owner === cmd.player).length >= ECONOMY.unitCap) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'cap' });
+      return;
+    }
+    if (p.gold < cost) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'gold' });
+      return;
+    }
+    p.gold -= cost;
+    spawnUnit(state, b, b.kind as UnitKind);
+    // It finishes the unit in training now; the next one starts from scratch.
+    b.trainLeft = BUILDING_STATS[b.kind].trainTime ?? 0;
+    state.events.push({ kind: 'sentNow', player: cmd.player });
+    return;
+  }
+  if (cmd.kind === 'repair') {
+    const castle = state.castles[p.team];
+    const cost = repairCost(p.repairs);
+    // No more repairs once the lights start coming on.
+    if (state.time >= SUDDEN_DEATH_AT) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'cooldown' });
+      return;
+    }
+    if (castle.hp >= castle.maxHp) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'full' });
+      return;
+    }
+    if (p.gold < cost) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'gold' });
+      return;
+    }
+    p.gold -= cost;
+    p.repairs++;
+    castle.hp = Math.min(castle.maxHp, castle.hp + REPAIR.hp);
+    state.fx.push({ kind: 'spell', spell: 'heal', x: castle.x, y: castle.y, radius: 60, team: p.team, ttl: 0.9, life: 0.9 });
+    state.events.push({ kind: 'repaired', player: cmd.player });
+    return;
+  }
+  if (cmd.kind === 'recharge') {
+    const cost = rechargeCost(p.recharges[cmd.spell]);
+    if (p.spellCooldown[cmd.spell] <= 0) return;
+    if (p.gold < cost) {
+      state.events.push({ kind: 'rejected', player: cmd.player, reason: 'gold' });
+      return;
+    }
+    p.gold -= cost;
+    p.recharges[cmd.spell]++;
+    p.spellCooldown[cmd.spell] = 0;
+    state.events.push({ kind: 'recharged', player: cmd.player, spell: cmd.spell });
+    return;
+  }
   if (cmd.kind === 'upgrade') {
     const b = state.buildings.find((x) => x.id === cmd.building && x.owner === cmd.player);
     if (!b) return;
@@ -355,9 +427,20 @@ function hurt(state: MatchState, target: Entity, amount: number, by: PlayerId | 
   if ((target as Castle).type === 'castle') state.events.push({ kind: 'castleHit', team: target.team });
 }
 
-function strike(state: MatchState, target: Entity, base: number, attack: AttackType, by: PlayerId | -1): HitPower {
+/** Whether a point is on its team's home ground (near its own castle). */
+function atHome(state: MatchState, e: Entity): boolean {
+  // From sudden death on there is no home ground any more, so an even match gets decided.
+  if (state.time >= SUDDEN_DEATH_AT) return false;
+  const c = state.castles[e.team];
+  return (e.x - c.x) ** 2 + (e.y - c.y) ** 2 <= HOME.radius * HOME.radius;
+}
+
+function strike(state: MatchState, target: Entity, base: number, attack: AttackType, by: PlayerId | -1, from?: Unit): HitPower {
   const mult = DAMAGE_TABLE[attack][target.armour];
   let amount = base * mult;
+  // Home ground works for units only: an attacker at home hits harder, a defender at home takes less.
+  if (from && atHome(state, from)) amount *= HOME.damage;
+  if ((target as Unit).type === 'unit' && atHome(state, target)) amount *= HOME.taken;
   if ((target as Castle).type === 'castle' && state.time >= SUDDEN_DEATH_AT) amount *= 2;
   hurt(state, target, amount, by);
   return mult > 1 ? 'strong' : mult < 1 ? 'weak' : 'normal';
@@ -506,14 +589,14 @@ function stepUnits(state: MatchState) {
         u.cooldownLeft = s.cooldown;
         u.attackAt = state.time;
         const dmg = s.damage * levelMult(u.level);
-        const power = strike(state, t, dmg, s.attack, u.owner);
+        const power = strike(state, t, dmg, s.attack, u.owner, u);
         // Splash (artillery) and cleave (champion) hurt the enemies around the target too.
         const around = s.splash ?? s.cleave;
         if (around) {
           const r2 = around * around;
           for (const o of [...state.units, ...(s.splash ? state.buildings : [])]) {
             if (o === t || o.team === u.team || o.hp <= 0) continue;
-            if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) strike(state, o, dmg * (s.splashShare ?? 0.5), s.attack, u.owner);
+            if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) strike(state, o, dmg * (s.splashShare ?? 0.5), s.attack, u.owner, u);
           }
         }
         if (s.range > 20) {

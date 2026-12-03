@@ -10,17 +10,29 @@ import {
   BUILDING_STATS,
   COUNTER_OF,
   DIFFICULTY,
+  ECONOMY,
   PLOT_COLS,
   PLOT_ROWS,
   SPELL_STATS,
   TICK,
   UNIT_LIST,
   upgradeCost,
+  rechargeCost,
+  repairCost,
+  sendNowCost,
   type BuildingKind,
   type SpellKind,
   type UnitKind,
 } from './rules';
 import { isCellFree, random, type Command, type Entity, type MatchState, type PlayerState, type Unit } from './simulation';
+
+/**
+ * Switches for balance experiments (tests and probes); the game uses the defaults.
+ * `sendNow` is off: measured on 3 Dec, a computer that uses Send now (even only when behind)
+ * keeps both teams at the unit cap and 8 of 8 equal matches stalled until the lights came on.
+ * Without it, 8 of 8 ended with a fallen castle in 5:20 to 8:10. Send now is a tool for people.
+ */
+export const AI_SETTINGS = { sendNow: false, repair: true };
 
 function pick<T>(state: MatchState, list: T[]): T {
   return list[Math.floor(random(state) * list.length)]!;
@@ -75,10 +87,21 @@ function thinkBuild(state: MatchState, p: PlayerState, out: Command[]) {
 
   const want = chooseBuilding(state, p);
   const cells = freeCells(state, p, want === 'tower');
+
+  // A castle in trouble comes first: repair it.
+  const castle = state.castles[p.team];
+  if (AI_SETTINGS.repair && castle.hp < castle.maxHp * 0.6 && p.gold >= repairCost(p.repairs)) {
+    out.push({ kind: 'repair', player: p.id });
+    return;
+  }
+
   // Once the plot fills up (or now and then after the first minute), upgrade instead.
   if (!cells.length || (state.time > 60 && random(state) < 0.3)) {
     const mine = state.buildings.filter((b) => b.owner === p.id && upgradeCost(b.kind, b.level) !== null);
-    if (!mine.length) return;
+    if (!mine.length) {
+      sendSpare(state, p, want, out);
+      return;
+    }
     // Prefer the kind it wants right now, then the lowest level.
     mine.sort((a, b) => Number(b.kind === want) - Number(a.kind === want) || a.level - b.level || a.id - b.id);
     const target = mine[0]!;
@@ -91,6 +114,27 @@ function thinkBuild(state: MatchState, p: PlayerState, out: Command[]) {
     out.push({ kind: 'build', player: p.id, cell: cells[0]!, building: want });
   }
   // Otherwise save up for it.
+}
+
+/**
+ * Nothing left to build or upgrade: when its side is thin on the board (fewer than half its
+ * units out), spend spare gold on sending units now, wanted kind first. Used freely, Send now
+ * keeps both sides at the unit cap and nobody ever breaks through, so it is a way back, not
+ * a way to win more.
+ */
+function sendSpare(state: MatchState, p: PlayerState, want: BuildingKind, out: Command[]) {
+  if (!AI_SETTINGS.sendNow) return;
+  if (state.units.filter((u) => u.owner === p.id).length >= ECONOMY.unitCap * 0.5) return;
+  const mine = state.buildings
+    .filter((b) => b.owner === p.id && b.kind !== 'tower')
+    .sort((a, b) => Number(b.kind === want) - Number(a.kind === want) || a.id - b.id);
+  let gold = p.gold;
+  for (const b of mine.slice(0, 2)) {
+    const cost = sendNowCost(b.kind, b.level);
+    if (gold < cost) break;
+    gold -= cost;
+    out.push({ kind: 'sendNow', player: p.id, building: b.id });
+  }
 }
 
 /** The unit with the most others of the given team near it, and that count. */
@@ -125,6 +169,11 @@ function thinkSpells(state: MatchState, p: PlayerState, out: Command[]) {
   const enemies = state.units.filter((u) => u.team !== p.team);
   const friends = state.units.filter((u) => u.team === p.team);
 
+  // With gold to spare, buy the blast back when a big crowd is there.
+  if (p.spellCooldown.blast > 0 && p.gold >= rechargeCost(p.recharges.blast) + 300 && diff.spellCrowd < Infinity) {
+    const d = densest(enemies, SPELL_STATS.blast.radius);
+    if (d.at && d.count >= diff.spellCrowd + 2) out.push({ kind: 'recharge', player: p.id, spell: 'blast' });
+  }
   if (p.spellCooldown.blast <= 0) {
     const d = densest(enemies, SPELL_STATS.blast.radius);
     if (d.at && d.count >= diff.spellCrowd) {

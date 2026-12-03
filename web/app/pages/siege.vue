@@ -276,6 +276,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             </TactileButton>
             <div v-else class="text-[11px] text-amber-200">Top level.</div>
             <p class="text-[10px] text-slate-500">Each level: +30% health and damage. Key U upgrades.</p>
+            <template v-if="menuView.building.sendNowCost !== null">
+              <TactileButton
+                variant="secondary"
+                size="sm"
+                full-width
+                :disabled="gold < menuView.building.sendNowCost"
+                @click="match.menuSendNow()"
+              >
+                Send one now · {{ menuView.building.sendNowCost }}
+              </TactileButton>
+              <p class="text-[10px] text-slate-500">Finishes the unit it is training right away. Key S.</p>
+            </template>
           </div>
         </div>
 
@@ -293,6 +305,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             <div class="font-mono text-2xl font-bold tabular-nums text-amber-200">{{ gold }}</div>
           </div>
           <div class="text-[11px] text-slate-400">+{{ Math.round(hud?.income ?? 0) }} every 5 s</div>
+          <button
+            type="button"
+            class="mt-1 rounded border border-[#3A4D66] px-2 py-1 text-[11px] text-left text-slate-200 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            :disabled="hud?.repairCost == null || gold < (hud?.repairCost ?? 0) || (hud?.castleHp[team] ?? 0) >= (hud?.castleMax ?? 0)"
+            :title="hud?.repairCost == null ? 'No repairs once the lights start coming on' : 'Heals your castle. Each repair costs a bit more. Key R.'"
+            @click="match.repairCastle()"
+          >
+            Repair castle +500 · {{ hud?.repairCost ?? '—' }}
+          </button>
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
@@ -331,6 +352,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
               <div class="text-[10px] text-slate-400 leading-snug">{{ SPELL_TEXT[s] }}</div>
               <div class="font-mono text-[10px] text-slate-500 mt-0.5">
                 {{ SPELL_KEYS[i] }}{{ (hud?.spellCooldown[s] ?? 0) > 0 ? ` · ${Math.ceil(hud?.spellCooldown[s] ?? 0)} s` : ' · ready' }}
+                <span
+                  v-if="(hud?.spellCooldown[s] ?? 0) > 0"
+                  :class="gold >= (hud?.rechargeCost[s] ?? Infinity) ? 'text-amber-300' : 'text-slate-600'"
+                >
+                  · buy now {{ hud?.rechargeCost[s] }}
+                </span>
               </div>
             </div>
           </button>
@@ -338,7 +365,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </div>
 
       <div class="w-full max-w-[1200px] flex justify-between text-[11px] text-slate-500">
-        <span>Click a square in your plot: build on an empty one, upgrade your own (up to level 3).</span>
+        <span>Click a square in your plot to build, upgrade or send a unit now. Spare gold: repair the castle (R) or buy a spell back.</span>
         <span class="flex gap-4">
           <button type="button" class="hover:text-slate-300 cursor-pointer" @click="match.togglePause()">{{ paused ? 'Go on' : 'Pause' }} (Space)</button>
           <button type="button" class="hover:text-slate-300 cursor-pointer" @click="toMenu">Leave match</button>

@@ -17,6 +17,10 @@ import {
   TICK,
   cellAt,
   cellCenter,
+  rechargeCost,
+  repairCost,
+  sendNowCost,
+  SUDDEN_DEATH_AT,
   upgradeCost,
   type BuildingKind,
   type Difficulty,
@@ -25,6 +29,7 @@ import {
   type TeamId,
 } from '~/games/siege/rules';
 import { SiegeRenderer, type Overlay } from '~/games/siege/renderer';
+import { SIDES } from '~/games/siege/theme';
 import { createMatch, isCellFree, sendCommand, step, type MatchState } from '~/games/siege/simulation';
 
 export interface SiegeHud {
@@ -34,6 +39,10 @@ export interface SiegeHud {
   castleHp: [number, number];
   castleMax: number;
   spellCooldown: Record<SpellKind, number>;
+  /** Gold to make each spell ready at once. */
+  rechargeCost: Record<SpellKind, number>;
+  /** Gold for the next castle repair, or null when repairs are over (sudden death). */
+  repairCost: number | null;
   units: [number, number];
 }
 
@@ -44,7 +53,14 @@ export interface SiegeTileMenu {
   fx: number;
   fy: number;
   /** The player's building on that square, or null for an empty square. */
-  building: { id: number; kind: BuildingKind; level: number; upgradeCost: number | null } | null;
+  building: {
+    id: number;
+    kind: BuildingKind;
+    level: number;
+    upgradeCost: number | null;
+    /** Gold to send its next unit now, or null for a tower. */
+    sendNowCost: number | null;
+  } | null;
 }
 
 export interface SiegeSummary {
@@ -103,6 +119,12 @@ export function useSiegeMatch() {
       castleHp: [Math.max(0, state.castles[0].hp), Math.max(0, state.castles[1].hp)],
       castleMax: state.castles[0].maxHp,
       spellCooldown: { ...p.spellCooldown },
+      rechargeCost: {
+        blast: rechargeCost(p.recharges.blast),
+        heal: rechargeCost(p.recharges.heal),
+        rush: rechargeCost(p.recharges.rush),
+      },
+      repairCost: state.time >= SUDDEN_DEATH_AT ? null : repairCost(p.repairs),
       units,
     };
     hint.value = hoverHint();
@@ -117,7 +139,15 @@ export function useSiegeMatch() {
       cell,
       fx: c.x / BOARD_W,
       fy: c.y / BOARD_H,
-      building: b ? { id: b.id, kind: b.kind, level: b.level, upgradeCost: upgradeCost(b.kind, b.level) } : null,
+      building: b
+        ? {
+            id: b.id,
+            kind: b.kind,
+            level: b.level,
+            upgradeCost: upgradeCost(b.kind, b.level),
+            sendNowCost: b.kind === 'tower' ? null : sendNowCost(b.kind, b.level),
+          }
+        : null,
     };
   }
 
@@ -140,6 +170,16 @@ export function useSiegeMatch() {
     sendCommand(state, { kind: 'upgrade', player: HUMAN, building: menu.value.building.id });
   }
 
+  function menuSendNow() {
+    if (!state || !menu.value?.building || menu.value.building.sendNowCost === null) return;
+    sendCommand(state, { kind: 'sendNow', player: HUMAN, building: menu.value.building.id });
+  }
+
+  function repairCastle() {
+    if (!state || state.winner !== null) return;
+    sendCommand(state, { kind: 'repair', player: HUMAN });
+  }
+
   function togglePause() {
     if (!state || state.winner !== null) return;
     paused.value = !paused.value;
@@ -152,13 +192,35 @@ export function useSiegeMatch() {
         case 'built':
           if (e.player === HUMAN) soundEngine.playPlaceTower();
           break;
+        case 'sentNow':
+          if (e.player === HUMAN) soundEngine.playPlaceTower();
+          break;
+        case 'repaired':
+          if (e.player === HUMAN) soundEngine.playUpgrade();
+          break;
+        case 'recharged':
+          if (e.player === HUMAN) {
+            soundEngine.playUpgrade();
+            say(`${SIDES[team].spells[e.spell]} is ready. Click the board to cast it.`);
+            aiming.value = e.spell;
+          }
+          break;
         case 'upgraded':
           if (e.player === HUMAN) soundEngine.playUpgrade();
           break;
         case 'rejected':
           if (e.player === HUMAN) {
             soundEngine.playInvalid();
-            say(e.reason === 'gold' ? 'Not enough buttons yet' : e.reason === 'level' ? 'Already at the top level' : e.reason === 'cooldown' ? 'Not ready yet' : 'That spot is taken');
+            say(
+              {
+                gold: 'Not enough buttons yet',
+                level: 'Already at the top level',
+                cooldown: 'Not now',
+                cell: 'That spot is taken',
+                cap: 'Your side already has the most units it can have out',
+                full: 'Your castle is not damaged',
+              }[e.reason]
+            );
           }
           break;
         case 'spell':
@@ -331,9 +393,15 @@ export function useSiegeMatch() {
     if (!state) return;
     picked.value = null;
     menu.value = null;
-    if (state.players[HUMAN]!.spellCooldown[spell] > 0) {
+    const p = state.players[HUMAN]!;
+    if (p.spellCooldown[spell] > 0) {
+      // Not ready: buy it back now if there is gold for it.
+      if (p.gold >= rechargeCost(p.recharges[spell])) {
+        sendCommand(state, { kind: 'recharge', player: HUMAN, spell });
+        return;
+      }
       soundEngine.playInvalid();
-      say('Not ready yet');
+      say(`Not ready yet. Buy it now for ${rechargeCost(p.recharges[spell])}.`);
       return;
     }
     aiming.value = aiming.value === spell ? null : spell;
@@ -355,6 +423,8 @@ export function useSiegeMatch() {
       if (menu.value && !menu.value.building) menuBuild(kind);
       else pickBuilding(kind);
     } else if ((ev.key === 'u' || ev.key === 'U') && menu.value?.building) menuUpgrade();
+    else if ((ev.key === 's' || ev.key === 'S') && menu.value?.building) menuSendNow();
+    else if (ev.key === 'r' || ev.key === 'R') repairCastle();
     else if (ev.key === 'q' || ev.key === 'Q') pickSpell(SPELL_LIST[0]!);
     else if (ev.key === 'w' || ev.key === 'W') pickSpell(SPELL_LIST[1]!);
     else if (ev.key === 'e' || ev.key === 'E') pickSpell(SPELL_LIST[2]!);
@@ -392,6 +462,8 @@ export function useSiegeMatch() {
     keyDown,
     menuBuild,
     menuUpgrade,
+    menuSendNow,
+    repairCastle,
     closeMenu,
     togglePause,
   };

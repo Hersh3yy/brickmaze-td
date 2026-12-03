@@ -209,3 +209,24 @@ Hiren's words: "overwhelmed on hard again fast", "patch up on buildings should m
 - **Full Wind-Up on buildings:** your buildings in the circle train twice as fast for 10 s, shown as a spinning brass key and a yellow progress bar.
 - **Opponent income:** Easy 62%. Normal 72%, growing 2% a minute. Hard 80%, growing 8% a minute (about 120% by minute 5). Hard waits 15 s before its first building and starts countering at 1:30.
 - **Steady test player:** it wins 12 of 12 on Easy, 7 of 12 on Normal and 1 of 12 on Hard. On Hard it now lasts about 5 minutes.
+
+## Sixth round: gold that matters, and a way back (3 Dec)
+
+Hiren's words: "gold at end is useless" and "on normal i almost lost and once i gained a bit of an advantage, snowballed to win".
+
+**Measured before the change** (seeded matches):
+- **Gold piled up.** At the end the richest player held 7,000 to 33,000 unspent. Each player spent 1½ to 2 minutes of a match with everything built and fully upgraded.
+- **The lead almost never changed sides.** Across 12 Normal matches it swapped only 5 times. After a team lost its first building, the match ended about a minute later.
+
+**What changed:**
+- **Send one now** (building menu, key S): the building finishes the unit it is training at once, and the next one starts from scratch. It costs half the building's price, times its level bonus. The unit cap still applies.
+- **Repair castle** (dock, key R): +500 health for 150, and each repair by you costs 50 more. No repairs from sudden death on.
+- **Buy a spell back:** click a spell that is still cooling down to make it ready at once. It costs 120, and 60 more each time for that spell.
+- **Home ground:** units within 230 of their own castle hit 15% harder and take 10% less damage. A faint dashed ring shows the area. It switches off at sudden death (8:00).
+- **Smaller rewards for winning fights:** 7% of a unit's price per kill (was 10%) and 15% for a building (was 30%). Buildings add 6% of their price to income (was 10%).
+- **The computer repairs and buys back Marble Drop, but never uses Send now.** Measured: a computer that used Send now, even only when behind, kept both teams at the unit cap, and 8 of 8 equal matches stalled until the lights came on. Without it, 8 of 8 ended with a fallen castle. Send now is a tool for people.
+- **Fixed in the simulation:** with no person playing, the mice were still earning the Normal opponents' income. That only skewed computer-only tests.
+
+**Measured after:**
+- **Equal computer teams:** 5 wins each. Every match ends with a fallen castle between 5:20 and 8:10. The lead changed sides 11 times in 10 matches (it was 4).
+- **Steady test player** (a fixed mix, never uses the new buys): wins 8 of 12 on Normal and none on Hard. A person who repairs, sends and buys back spells should do better.

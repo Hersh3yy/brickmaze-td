@@ -5,7 +5,12 @@ import {
   LIGHTS_ON_AT,
   PLOT_COLS,
   PLOT_ROWS,
+  REPAIR,
   SPELL_STATS,
+  SUDDEN_DEATH_AT,
+  rechargeCost,
+  repairCost,
+  sendNowCost,
   UNIT_STATS,
   upgradeCost,
   type BuildingKind,
@@ -215,6 +220,68 @@ describe('Hallway Siege simulation', () => {
     expect(wound.players[0]!.sent).toBeGreaterThan(plain.players[0]!.sent)
   })
 
+  it('Send now finishes the unit in training at once, for gold, and starts the next from scratch', () => {
+    const s = quietMatch()
+    s.players[0]!.gold = 1000
+    sendCommand(s, { kind: 'build', player: 0, cell: 0, building: 'melee' })
+    run(s, 1)
+    const b = s.buildings[0]!
+    const gold = s.players[0]!.gold
+    sendCommand(s, { kind: 'sendNow', player: 0, building: b.id })
+    const events = run(s, 1)
+    expect(events).toContainEqual({ kind: 'sentNow', player: 0 })
+    expect(s.players[0]!.sent).toBe(1)
+    expect(s.players[0]!.gold).toBe(gold - sendNowCost('melee', 1))
+    expect(b.trainLeft).toBeGreaterThan(BUILDING_STATS.melee.trainTime! - 0.2)
+  })
+
+  it('Send now is refused at the unit cap', () => {
+    const s = quietMatch()
+    s.players[0]!.gold = 5000
+    sendCommand(s, { kind: 'build', player: 0, cell: 0, building: 'melee' })
+    run(s, 1)
+    for (let i = 0; i < ECONOMY.unitCap; i++) addUnit(s, 'melee', 0, 150, 300 + (i % 5))
+    sendCommand(s, { kind: 'sendNow', player: 0, building: s.buildings[0]!.id })
+    expect(run(s, 1)).toContainEqual({ kind: 'rejected', player: 0, reason: 'cap' })
+  })
+
+  it('repairs heal the castle, cost more each time, and stop at sudden death', () => {
+    const s = quietMatch()
+    s.players[0]!.gold = 5000
+    s.castles[0].hp = 1000
+    sendCommand(s, { kind: 'repair', player: 0 })
+    sendCommand(s, { kind: 'repair', player: 0 })
+    run(s, 1)
+    expect(s.castles[0].hp).toBe(1000 + 2 * REPAIR.hp)
+    expect(s.players[0]!.gold).toBe(5000 - repairCost(0) - repairCost(1))
+    s.tick = Math.ceil(SUDDEN_DEATH_AT * 20)
+    sendCommand(s, { kind: 'repair', player: 0 })
+    run(s, 1)
+    expect(s.castles[0].hp).toBe(1000 + 2 * REPAIR.hp)
+  })
+
+  it('a spell can be bought back for gold, dearer each time', () => {
+    const s = quietMatch()
+    s.players[0]!.gold = 1000
+    s.players[0]!.spellCooldown.blast = 20
+    sendCommand(s, { kind: 'recharge', player: 0, spell: 'blast' })
+    run(s, 1)
+    expect(s.players[0]!.spellCooldown.blast).toBe(0)
+    expect(s.players[0]!.gold).toBe(1000 - rechargeCost(0))
+    expect(rechargeCost(1)).toBeGreaterThan(rechargeCost(0))
+  })
+
+  it('home ground: a unit hits harder near its own castle than in the middle', () => {
+    const hitFrom = (x: number) => {
+      const s = quietMatch()
+      addUnit(s, 'melee', 0, x, 300)
+      const foe = addUnit(s, 'heavy', 2, x + 26, 300)
+      run(s, 20 * 3)
+      return foe.maxHp - foe.hp
+    }
+    expect(hitFrom(150)).toBeGreaterThan(hitFrom(480))
+  })
+
   it('a blast hurts enemies in the circle only, then waits for its cooldown', () => {
     const s = quietMatch()
     const near = addUnit(s, 'heavy', 2, 480, 270)
@@ -244,7 +311,7 @@ describe('Hallway Siege simulation', () => {
   }, 120000)
 
   // Equal computer teams should break through, not stall until the lights come on.
-  it('most computer-only matches end with a fallen castle in three to six minutes', () => {
+  it('most computer-only matches end with a fallen castle, in four to nine minutes', () => {
     const times: number[] = []
     let byCastle = 0
     for (let seed = 1; seed <= 10; seed++) {
@@ -253,7 +320,7 @@ describe('Hallway Siege simulation', () => {
       if (!s.lightsOn) byCastle++
     }
     expect(byCastle).toBeGreaterThanOrEqual(7)
-    expect(Math.min(...times)).toBeGreaterThan(150)
+    expect(Math.min(...times)).toBeGreaterThan(240)
     expect(Math.max(...times)).toBeLessThanOrEqual(LIGHTS_ON_AT)
   }, 60000)
 })

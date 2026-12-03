@@ -9,6 +9,7 @@ import {
   BOARD_W,
   BUILDING_SIZE,
   BUILDING_STATS,
+  HOME,
   LIGHTS_ON_AT,
   PLAYERS,
   PLOT_CELL,
@@ -192,6 +193,22 @@ export class SiegeRenderer {
     ctx.strokeStyle = '#8A5A3C';
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Home ground: a faint dashed ring round each castle; units inside it fight better.
+    for (const team of [0, 1] as const) {
+      const c = castlePos(team);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(team === 0 ? 0 : BOARD_W / 2, 0, BOARD_W / 2, BOARD_H);
+      ctx.clip();
+      ctx.strokeStyle = team === 0 ? 'rgba(95, 176, 232, 0.18)' : 'rgba(232, 135, 95, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, HOME.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     this.drawToyBox(ctx);
     this.drawNest(ctx);
