@@ -34,7 +34,7 @@ const {
   waveReport,
   shortcutsOpen,
   towers,
-  pathResult,
+  walkedLength,
   hoverPreview,
   selectedCell,
   selectedTower,
@@ -81,7 +81,7 @@ const waveLine = computed(() => {
 });
 
 function exitToLobby() {
-  return navigateTo('/');
+  return navigateTo('/brickmaze');
 }
 </script>
 
@@ -97,7 +97,7 @@ function exitToLobby() {
         :endless-mode="endlessMode"
         :lives="lives"
         :gold="gold"
-        :path-length="pathResult.length"
+        :path-length="Math.round(walkedLength)"
         :phase="phase"
         :speed="speed"
         :muted="muted"
@@ -118,7 +118,7 @@ function exitToLobby() {
         :hover-status-text="hoverPreview.statusText"
         :hover-status-tone="hoverPreview.tone"
         :boss-preview="bossPreview"
-        :path-length="pathResult.length"
+        :path-length="Math.round(walkedLength)"
         :creeps-remaining="creepsRemainingUi"
         :wave-total-creeps="waveTotalCreepsUi"
         @hover-tile="hoverTile"

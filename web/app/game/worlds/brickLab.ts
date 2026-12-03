@@ -490,16 +490,32 @@ export const brickLab: WorldDefinition = {
     towers: {
       repeater: {
         name: 'Repeater',
+        role: 'Fast shots at one target',
+        bestFor: 'One target',
         description: 'High fire-rate twin barrels. Rapidly triggers elemental ammo.',
       },
-      cannon: { name: 'Cannon', description: 'Lobs heavy arcing shells with natural area splash.' },
-      pulse: { name: 'Pulse', description: 'Emits a 360° shockwave hitting every creep inside its ring.' },
+      cannon: {
+        name: 'Cannon',
+        role: 'Splash on a group. Cannot hit fliers',
+        bestFor: 'Groups',
+        description: 'Lobs heavy arcing shells with natural area splash.',
+      },
+      pulse: {
+        name: 'Pulse',
+        role: 'Hits everything around it',
+        bestFor: 'Crowds',
+        description: 'Emits a 360° shockwave hitting every creep inside its ring.',
+      },
       sniper: {
         name: 'Rail Sniper',
+        role: 'Longest range. Ignores armor',
+        bestFor: 'Armor',
         description: 'Extreme range railgun that ignores armor with heavy single hits.',
       },
       harpoon: {
         name: 'Harpoon',
+        role: 'Shoots down fliers and pins them',
+        bestFor: 'Fliers',
         description: 'Fires a tethered bolt that pins its target. Double damage to fliers, half to ground creeps.',
       },
     },
@@ -541,15 +557,7 @@ export const brickLab: WorldDefinition = {
     maps: {
       crossroad: {
         name: 'Classic Crossroad',
-        description: 'Wide 24×16 baseplate built for sweeping multi-pass spirals.',
-      },
-      twin_choke: {
-        name: 'Twin Choke',
-        description: 'Central brick pillars create natural killbox chokepoints.',
-      },
-      spiral_vault: {
-        name: 'Spiral Vault',
-        description: 'Outer corners funnel into a central fortress exit.',
+        description: 'Wide open baseplate with a zigzag of five checkpoints through the middle.',
       },
     },
     waves: {

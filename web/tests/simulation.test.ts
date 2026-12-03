@@ -5,7 +5,7 @@ import {
   WAVE_LENGTH_MULT,
   getWaveDefinition,
 } from '~/game/domain/constants'
-import { computeMazePath, createInitialGrid } from '~/game/domain/pathfinding'
+import { computeMazePath, createInitialGrid, walkRouteFor } from '~/game/domain/pathfinding'
 import {
   beginWave,
   cachedTileModifiers,
@@ -79,12 +79,13 @@ describe('combat simulation', () => {
 
   it('accounts for every creep: killed or leaked, with matching gold', () => {
     const grid = createInitialGrid('crossroad')
-    const start = computeMazePath(grid, 'crossroad').path[4]!
-    // Put a red brick on an open tile right beside the early path and mount a Repeater on it.
-    const spot = [
-      { x: start.x, y: start.y + 1 },
-      { x: start.x, y: start.y - 1 },
-    ].find((c) => grid[c.y]?.[c.x]?.kind === 'OPEN')!
+    // Put a red brick on an open tile right beside the first stretch creeps walk (they
+    // cut straight across open floor, not along the tile path) and mount a Repeater on it.
+    const route = walkRouteFor(grid, computeMazePath(grid, 'crossroad').path)
+    const [a, b] = [route[0]!, route[1]!]
+    const share = 4 / Math.hypot(b.x - a.x, b.y - a.y)
+    const spot = { x: Math.round(a.x + (b.x - a.x) * share) + 1, y: Math.round(a.y + (b.y - a.y) * share) }
+    expect(grid[spot.y]![spot.x]!.kind).toBe('OPEN')
     grid[spot.y]![spot.x] = { x: spot.x, y: spot.y, kind: 'ACTIVE_BRICK', color: 'red' }
 
     const def = getWaveDefinition(1, 'standard')
@@ -104,7 +105,13 @@ describe('fresh targeting', () => {
   function fireOnce(targeting: 'first' | 'fresh') {
     const grid = createInitialGrid('crossroad')
     const path = computeMazePath(grid, 'crossroad').path
-    const spot = { x: path[6]!.x, y: path[6]!.y + 1 }
+    // An open tile beside path[6] that is not itself on the path.
+    const spot = [
+      { x: path[6]!.x, y: path[6]!.y + 1 },
+      { x: path[6]!.x, y: path[6]!.y - 1 },
+      { x: path[6]!.x + 1, y: path[6]!.y },
+      { x: path[6]!.x - 1, y: path[6]!.y },
+    ].find((c) => grid[c.y]?.[c.x]?.kind === 'OPEN' && !path.some((p) => p.x === c.x && p.y === c.y))!
     grid[spot.y]![spot.x] = { x: spot.x, y: spot.y, kind: 'ACTIVE_BRICK', color: 'green' }
 
     const sim = createSimState(path.length)
@@ -328,7 +335,7 @@ describe('fliers, Arcane and the Harpoon', () => {
     expect(getWaveDefinition(7).modifier).toBeUndefined() // no heroes on flier waves
     const grid = createInitialGrid('crossroad')
     const flight = flightPathFor(grid)
-    expect(flight.length).toBe(5) // Start, CP1, CP2, CP3, Exit
+    expect(flight.length).toBe(7) // Start, five checkpoints, Exit
   })
 
   it('cannons cannot hit fliers', () => {
@@ -347,6 +354,62 @@ describe('fliers, Arcane and the Harpoon', () => {
     const plainVsArmor = fight('normal', 'repeater', undefined, 0.5).damage
     const arcaneVsArmor = fight('normal', 'repeater', 'purple', 0.5).damage
     expect(arcaneVsArmor).toBeGreaterThan(plainVsArmor * 1.6)
+  })
+
+  it('creeps walk straight lines across open floor and still stop at every checkpoint', () => {
+    const grid = createInitialGrid('crossroad')
+    const route = walkRouteFor(grid, computeMazePath(grid, 'crossroad').path)
+    // Nothing in the way: Start, the three checkpoints and the Exit, joined directly.
+    expect(route).toEqual(flightPathFor(grid))
+  })
+
+  it('a wall turns the walked route, which never cuts through or clips a brick', () => {
+    const grid = createInitialGrid('crossroad')
+    // A wall across the middle of the first stretch, with a gap at the bottom row only.
+    for (let y = 0; y < grid.length - 1; y++) grid[y]![12] = { x: 12, y, kind: 'GRAY_WALL' }
+    const path = computeMazePath(grid, 'crossroad')
+    expect(path.valid).toBe(true)
+    const route = walkRouteFor(grid, path.path)
+    expect(route.length).toBeGreaterThan(7)
+    // Sample every stretch finely: each point keeps clear of the wall column.
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1]!
+      const b = route[i]!
+      for (let s = 0; s <= 40; s++) {
+        const x = a.x + ((b.x - a.x) * s) / 40
+        const y = a.y + ((b.y - a.y) * s) / 40
+        const insideWallColumn = Math.abs(x - 12) < 0.75 && y < grid.length - 1.75
+        expect(insideWallColumn).toBe(false)
+      }
+    }
+  })
+
+  it('a creep rounds a corner instead of turning on the spot, and still reaches the exit', () => {
+    const grid = createInitialGrid('crossroad')
+    const path = computeMazePath(grid, 'crossroad')
+    const sim = createSimState(path.length)
+    const world: SimWorld = {
+      grid, phase: 'COMBAT', wave: 1, difficulty: 'standard', endlessMode: false,
+      lives: 20, gold: 0, towers: [], path: path.path, speed: 1,
+    }
+    const rng = mulberry32(5)
+    beginWave(sim, 1, 'standard')
+    let biggestTurn = 0
+    let last: number | undefined
+    let tracked: string | undefined
+    for (let step = 0; step < 60 * 240 && (sim.creeps.length > 0 || sim.spawnQueueLeft > 0); step++) {
+      stepSimulation(sim, world, 1 / 60, (step * 1000) / 60, {}, rng)
+      const first = sim.creeps[0]
+      if (first && first.id === tracked && first.heading !== undefined && last !== undefined) {
+        let d = Math.abs(first.heading - last)
+        if (d > Math.PI) d = Math.PI * 2 - d
+        biggestTurn = Math.max(biggestTurn, d)
+      }
+      tracked = first?.id
+      last = first?.heading
+    }
+    expect(world.lives).toBeLessThan(20) // nobody stopped them: they all walked out
+    expect(biggestTurn).toBeLessThan(Math.PI / 2) // no quarter turn within one frame
   })
 })
 

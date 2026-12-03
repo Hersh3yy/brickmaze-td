@@ -21,7 +21,13 @@ import {
   getWaveDefinition,
 } from '~/game/domain/constants';
 import { soundEngine } from '~/game/domain/audio';
-import { computeMazePath, createInitialGrid, isBrickCell } from '~/game/domain/pathfinding';
+import {
+  computeMazePath,
+  createInitialGrid,
+  isBrickCell,
+  routeLength,
+  walkRouteFor,
+} from '~/game/domain/pathfinding';
 import {
   beginWave,
   canBecomeElite,
@@ -172,6 +178,8 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   let waveStartLives = 0;
 
   const pathResult = computed(() => computeMazePath(grid.value, mapLayout));
+  /** How far creeps really walk, in tiles (they cut straight across open floor). */
+  const walkedLength = computed(() => routeLength(walkRouteFor(grid.value, pathResult.value.path)));
   const synergyLinks = computed(() => computeBoardSynergyLinks(grid.value));
   /** Fusions that would keep the currently selected draft brick as the Master brick. */
   const fusionOptions = computed(() =>
@@ -214,10 +222,13 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
       };
     }
 
-    const delta = res.length - pathResult.value.length;
+    // Shown, and measured, as the route creeps would really walk: straight lines from
+    // corner to corner.
+    const route = walkRouteFor(grid.value, res.path, hover);
+    const delta = Math.round((routeLength(route) - walkedLength.value) * 10) / 10;
     return {
       valid: true,
-      path: res.path,
+      path: route,
       statusText: delta > 0 ? `+${delta} path tiles` : 'Path unchanged',
       tone: delta > 0 ? 'good' : 'neutral',
     };
@@ -301,7 +312,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
     grid: grid.value,
     themeId: profile.value.selectedTheme,
     phase: phase.value,
-    path: pathResult.value.path,
+    path: walkRouteFor(grid.value, pathResult.value.path),
     previewPath: null,
     previewValid: true,
     hoverCoord: null,
@@ -328,7 +339,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
     frame.grid = grid.value;
     frame.themeId = profile.value.selectedTheme;
     frame.phase = phase.value;
-    frame.path = pathResult.value.path;
+    frame.path = walkRouteFor(grid.value, pathResult.value.path);
     frame.previewPath = hoverPreview.value.path;
     frame.previewValid = hoverPreview.value.valid;
     frame.hoverCoord = hoverCoord.value;
@@ -1032,6 +1043,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
     shortcutsOpen,
     // derived
     pathResult,
+    walkedLength,
     fusionOptions,
     hoverPreview,
     selectedCell,

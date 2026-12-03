@@ -7,6 +7,8 @@ export type CellKind =
   | 'CP1'
   | 'CP2'
   | 'CP3'
+  | 'CP4'
+  | 'CP5'
   | 'EXIT'
   | 'GRAY_WALL'
   | 'TURN_DRAFT'
@@ -31,7 +33,8 @@ export type GamePhase =
   | 'VICTORY'
   | 'GAME_OVER';
 
-export type MapLayoutId = 'crossroad' | 'twin_choke' | 'spiral_vault';
+/** One map for now: every match is played on the same board. */
+export type MapLayoutId = 'crossroad';
 
 export type DifficultyId = 'standard' | 'hard' | 'brutal';
 
@@ -117,6 +120,8 @@ export interface Creep {
   hero?: HeroRole;
   /** Seconds left pinned in place by a Harpoon. */
   pinTimer?: number;
+  /** Direction it is moving in (radians, 0 = right); it turns gradually, never on the spot. */
+  heading?: number;
   /**
    * Sideways nudge (px) that keeps creeps from drawing on top of each other. Only where a
    * creep is drawn and aimed at uses it; its place on the path (and range checks) do not,

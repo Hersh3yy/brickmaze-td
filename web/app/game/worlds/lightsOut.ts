@@ -483,7 +483,7 @@ const sprites: WorldSprites = {
 export const lightsOut: WorldDefinition = {
   id: 'lights_out',
   name: 'Lights Out',
-  tagline: 'When the house goes dark, the toys wake up and hold the floor against the mice in the walls.',
+  tagline: 'When the house goes dark, the toys wake up and hold the floor against the mice and rats in the walls.',
   brickStyle: 'block',
   boards: {
     toybox_slate: {
@@ -542,23 +542,33 @@ export const lightsOut: WorldDefinition = {
     towers: {
       repeater: {
         name: 'Clockwork Corporal',
+        role: 'Fast shots at one mouse',
+        bestFor: 'One mouse',
         description: 'A wind-up plastic rifleman. Fires fast and spreads element ammo.',
       },
       cannon: {
-        name: 'Spoon Gunner',
-        description: 'Lobs marbles from a spoon catapult. Every marble splashes the mice around it.',
+        name: 'Marble Tipper',
+        role: 'Splash on a group. Cannot hit planes',
+        bestFor: 'Groups',
+        description: 'A toy dump truck that backs up and tips its marbles in a high arc. Every marble splashes the mice around it.',
       },
       pulse: {
-        name: 'Drum Sergeant',
-        description: 'A plastic drummer. Every beat sends out a ring that hits every mouse inside it.',
+        name: 'Humming Top',
+        role: 'Hits every mouse around it',
+        bestFor: 'Crowds',
+        description: 'A spinning top. Its hum goes out in a ring that hits every mouse inside it.',
       },
       sniper: {
-        name: 'Needlepoint',
-        description: 'Lies flat behind a sewing-needle rifle with the longest reach. Goes straight through shields.',
+        name: 'Longneck',
+        role: 'Longest reach. Goes through shields',
+        bestFor: 'Shields',
+        description: 'A plastic dinosaur that spits cherry stones further than any other toy can reach. Goes straight through shields.',
       },
       harpoon: {
-        name: 'Dart Ranger',
-        description: 'Shoots suction-cup darts on a string that pin a mouse in place. Double damage to paper planes, half to mice on the floor.',
+        name: 'Tin Dartbot',
+        role: 'Shoots down planes and pins them',
+        bestFor: 'Planes',
+        description: 'A wind-up tin robot. Its suction-cup darts on a string pin a mouse in place. Double damage to paper planes, half to mice on the floor.',
       },
     },
     elements: {
@@ -597,9 +607,7 @@ export const lightsOut: WorldDefinition = {
       witchbrew: { name: 'Glitter Slime', shortEffect: 'Stickier, longer slime' },
     },
     maps: {
-      crossroad: { name: 'The Kitchen', description: 'Open tiles from the mouse hole to the pantry door.' },
-      twin_choke: { name: 'The Hallway', description: 'Two table legs make natural choke points.' },
-      spiral_vault: { name: 'The Attic', description: 'The corners funnel the mice towards the trapdoor.' },
+      crossroad: { name: 'The Kitchen', description: 'From the mouse hole to the pantry door, zigzagging past five crumbs.' },
     },
     waves: {
       normal: 'Scamps',

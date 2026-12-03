@@ -16,7 +16,13 @@ import {
   MAX_WAVES,
   TOWER_DEFS,
 } from '../app/game/domain/constants';
-import { computeMazePath, createInitialGrid, isBrickCell } from '../app/game/domain/pathfinding';
+import {
+  computeMazePath,
+  createInitialGrid,
+  isBrickCell,
+  routeLength,
+  walkRouteFor,
+} from '../app/game/domain/pathfinding';
 import {
   beginWave,
   cachedTileModifiers,
@@ -96,10 +102,8 @@ export function mulberry32(seed: number) {
   };
 }
 
-/** How many path tiles a weapon of `range` tiles standing on (x, y) can reach. */
-/** Tiles under the straight flight lines fliers take between the waypoints. */
-function flightTiles(grid: GridCell[][]): Coord[] {
-  const pts = flightPathFor(grid);
+/** Tiles under the straight lines that join a list of stops. */
+function lineTiles(pts: Coord[]): Coord[] {
   const out: Coord[] = [];
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i]!;
@@ -113,6 +117,16 @@ function flightTiles(grid: GridCell[][]): Coord[] {
     }
   }
   return out;
+}
+
+/** Tiles under the straight flight lines fliers take between the waypoints. */
+function flightTiles(grid: GridCell[][]): Coord[] {
+  return lineTiles(flightPathFor(grid));
+}
+
+/** Tiles ground creeps really walk over: the maze path pulled into straight lines. */
+function walkedTiles(grid: GridCell[][], path: Coord[], blocked?: Coord): Coord[] {
+  return lineTiles(walkRouteFor(grid, path, blocked));
 }
 
 /**
@@ -149,6 +163,9 @@ function hasColouredNeighbour(grid: GridCell[][], x: number, y: number): boolean
   return false;
 }
 
+/** Most tiles the bot weighs for each brick it places. */
+const MAX_BRICK_CANDIDATES = 48;
+
 /**
  * Draft step: place 4 bricks where they lengthen the path most, then keep/fuse one.
  * Returns a new grid, like the game does, because brick bonuses are cached per grid object.
@@ -163,22 +180,30 @@ function draftTurn(prev: GridCell[][], map: MapLayoutId, rng: () => number): Gri
   const placed: Coord[] = [];
   for (const color of hand) {
     const current = computeMazePath(grid, map);
-    // Blocking a tile can only lengthen the shortest path if the tile is on that path,
-    // so those are the only candidates worth testing (about 3x fewer than its neighbours).
+    // Blocking a tile can only lengthen the route if creeps walk over it, so the open
+    // tiles under the walked route are the candidates. On a long route only an evenly
+    // spread sample is tried (a player does not weigh every tile either), which keeps a
+    // balance run to about a minute.
     const seen = new Set<string>();
-    let best: { c: Coord; len: number; tie: number } | null = null;
-    for (const p of current.path) {
+    const open: Coord[] = [];
+    for (const p of walkedTiles(grid, current.path)) {
       const key = `${p.x},${p.y}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const cell = grid[p.y]?.[p.x];
-      if (!cell || cell.kind !== 'OPEN') continue;
+      if (grid[p.y]?.[p.x]?.kind === 'OPEN') open.push(p);
+    }
+    const stride = Math.max(1, Math.ceil(open.length / MAX_BRICK_CANDIDATES));
+    const offset = Math.floor(rng() * stride);
+    let best: { c: Coord; len: number; tie: number } | null = null;
+    for (let i = offset; i < open.length; i += stride) {
+      const p = open[i]!;
       const res = computeMazePath(grid, map, p);
       if (!res.valid) continue;
-      // Prefer longer paths; break ties toward existing bricks (combos) then randomly.
+      // Prefer the longest walk; break ties toward existing bricks (combos) then randomly.
+      const len = Math.round(routeLength(walkRouteFor(grid, res.path, p)) * 4) / 4;
       const tie = (hasColouredNeighbour(grid, p.x, p.y) ? 1 : 0) + rng() * 0.5;
-      if (!best || res.length > best.len || (res.length === best.len && tie > best.tie)) {
-        best = { c: { x: p.x, y: p.y }, len: res.length, tie };
+      if (!best || len > best.len || (len === best.len && tie > best.tie)) {
+        best = { c: { x: p.x, y: p.y }, len, tie };
       }
     }
     if (!best) break;
@@ -188,7 +213,7 @@ function draftTurn(prev: GridCell[][], map: MapLayoutId, rng: () => number): Gri
   if (placed.length === 0) return grid;
 
   // Keep (as the fused Master brick) the draft brick that covers the most path.
-  const path = computeMazePath(grid, map).path;
+  const path = walkedTiles(grid, computeMazePath(grid, map).path);
   let anchor = 0;
   let bestCover = -1;
   placed.forEach((c, i) => {
@@ -310,7 +335,7 @@ export function playMatch(
   for (let wave = 1; wave <= MAX_WAVES; wave++) {
     grid = draftTurn(grid, map, rng);
     const path = computeMazePath(grid, map).path;
-    spend(grid, path, towers, state, strategy);
+    spend(grid, walkedTiles(grid, path), towers, state, strategy);
 
     const sim = createSimState(path.length);
     beginWave(sim, wave, difficulty);

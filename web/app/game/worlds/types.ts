@@ -50,7 +50,11 @@ export interface BoardLook {
 }
 
 export interface WorldText {
-  towers: Record<TowerType, { name: string; description: string }>;
+  /**
+   * `role` says in plain words what the tower does; `bestFor` is the one or two words a
+   * player picks it by (shown as a tag). `description` is the longer tooltip.
+   */
+  towers: Record<TowerType, { name: string; role: string; bestFor: string; description: string }>;
   elements: Record<
     BrickColor,
     {

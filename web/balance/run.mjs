@@ -3,7 +3,7 @@
 //
 //   npm run balance                      # default: 6 seeds, Kitchen map
 //   BALANCE_SEEDS=12 npm run balance     # more matches per combination
-//   BALANCE_MAPS=crossroad,twin_choke npm run balance
+//   BALANCE_MAPS=crossroad npm run balance
 //
 // The report is also written to balance/last-report.txt.
 
