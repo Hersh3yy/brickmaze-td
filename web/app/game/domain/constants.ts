@@ -54,9 +54,11 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
   hard: {
     id: 'hard',
     label: 'Hard',
-    tagline: '15 lives · +43% HP · Faster waves · +35% XP',
+    tagline: '15 lives · +52% HP · Faster waves · +35% XP',
     startingLives: 15,
-    hpMult: 1.28,
+    // 2 Dec 2026: 1.28 -> 1.34, Hiren found Hard a tad too easy. Bot wins 16 -> 14 of 100.
+    // HP percentages in the taglines are against Standard's 0.88.
+    hpMult: 1.34,
     speedMult: 1.08,
     armorBonus: 0.05,
     xpMult: 1.35,
@@ -64,9 +66,10 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDefinition> = {
   brutal: {
     id: 'brutal',
     label: 'Brutal',
-    tagline: '10 lives · +57% HP · Heavy armor · +75% XP',
+    tagline: '10 lives · +73% HP · Heavy armor · +75% XP',
     startingLives: 10,
-    hpMult: 1.45,
+    // 2 Dec 2026: 1.45 -> 1.52, so Brutal stays above the tougher Hard. Bot wins 14 -> 10 of 100.
+    hpMult: 1.52,
     speedMult: 1.15,
     armorBonus: 0.1,
     xpMult: 1.75,
