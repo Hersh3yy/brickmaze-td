@@ -299,12 +299,19 @@ const isPreBoss = computed(() => props.wave % 5 === 4);
         Wave {{ currentWaveDef.wave }} · {{ waveTitle(currentWaveDef, world) }}
       </div>
       <div class="font-mono text-xs text-slate-300 tabular-nums">
-        {{ currentWaveDef.count }}x{{ currentWaveDef.modifier === 'escort' ? ' + 2 heroes' : '' }} ·
+        {{ currentWaveDef.army ? `${currentWaveDef.army.count} + ` : '' }}{{ currentWaveDef.count }}x{{ currentWaveDef.modifier === 'escort' ? ' + 2 heroes' : '' }} ·
         {{ currentWaveDef.hp.toLocaleString() }} HP · {{ Math.round(currentWaveDef.armor * 100) }}% Armor
       </div>
-      <p v-if="currentWaveDef.horde" class="text-[11px] text-amber-200 leading-snug pt-0.5">
+      <p v-if="currentWaveDef.greatHorde" class="text-[11px] text-amber-200 leading-snug pt-0.5">
+        <span class="font-semibold text-amber-300">{{ world.text.greatHorde.label }}:</span>
+        {{ world.text.greatHorde.detail }}
+      </p>
+      <p v-else-if="currentWaveDef.horde" class="text-[11px] text-amber-200 leading-snug pt-0.5">
         <span class="font-semibold text-amber-300">{{ world.text.horde.label }}:</span>
         {{ world.text.horde.detail }}
+      </p>
+      <p v-if="currentWaveDef.army" class="text-[11px] text-rose-200 leading-snug pt-0.5">
+        {{ world.text.bossArmy }}
       </p>
       <p v-if="currentWaveDef.modifier" class="text-[11px] text-sky-200 leading-snug pt-0.5">
         <span class="font-semibold text-sky-300">{{ world.text.modifiers[currentWaveDef.modifier].label }}:</span>

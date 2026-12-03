@@ -76,6 +76,10 @@ export interface WorldText {
   modifiers: Record<WaveModifier, { label: string; detail: string }>;
   /** The double-size wave before each boss. */
   horde: { label: string; detail: string };
+  /** The hundred-creep horde before every 10th wave. */
+  greatHorde: { label: string; detail: string };
+  /** One line on the creeps a boss sends ahead of itself. */
+  bossArmy: string;
   /** What a plain gray maze wall is called, e.g. "Gray Maze Wall" or "Wooden Block". */
   wall: string;
   /** The defenders and the attackers as groups, for menus and banners. */

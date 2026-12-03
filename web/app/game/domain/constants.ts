@@ -350,6 +350,38 @@ export function isHordeWave(wave: number): boolean {
 }
 
 /**
+ * Every 10th wave's horde (9, 19, 29) is a great horde instead: about a hundred frail
+ * creeps in one long stream, so the whole maze gets used before the big boss.
+ * Total health and gold are shares of the plain wave of that number.
+ */
+export const GREAT_HORDE_COUNT = 100;
+export const GREAT_HORDE_HP_SHARE = 2;
+export const GREAT_HORDE_BOUNTY_SHARE = 1.5;
+export const GREAT_HORDE_SPAWN_INTERVAL = 0.22;
+
+/** True for the horde right before every 10th wave (9, 19, 29). */
+export function isGreatHordeWave(wave: number): boolean {
+  return wave % 10 === 9;
+}
+
+/**
+ * Longer waves: every wave but the boss sends this many times the creeps, each with that
+ * much less health and gold. Total toughness stays about the same, but the stream lasts
+ * longer, so creeps actually walk the maze instead of dying at the door.
+ */
+export const WAVE_LENGTH_MULT = 1.5;
+
+/**
+ * Boss waves bring an army: normal creeps walk in first, then the boss. The army is this
+ * many times a normal wave's creeps (after WAVE_LENGTH_MULT), each frailer and worth less.
+ */
+export const BOSS_ARMY_COUNT_MULT = 2;
+export const BOSS_ARMY_HP_MULT = 0.6;
+export const BOSS_ARMY_BOUNTY_MULT = 0.5;
+/** Seconds between the last army creep and the boss. */
+export const BOSS_ARMY_GAP = 2.5;
+
+/**
  * Which special a wave carries. Boss waves (every 5th) have none; otherwise every
  * 3rd wave is a rally wave, and from wave 4 the waves in between get an escort,
  * except armored waves: they are the tankiest type already, so heroes never stack on them.
@@ -367,18 +399,77 @@ export function getWaveDefinition(
   wave: number,
   difficulty: DifficultyId = 'standard'
 ): WaveDefinition {
-  const base = baseWaveDefinition(wave, difficulty);
-  const def: WaveDefinition = isHordeWave(wave)
-    ? {
-        ...base,
-        count: base.count * HORDE_COUNT_MULT,
-        hp: Math.round(base.hp * HORDE_HP_MULT),
-        spawnInterval: Number((base.spawnInterval * HORDE_SPAWN_INTERVAL_MULT).toFixed(2)),
-        horde: true,
-      }
-    : base;
+  const plain = baseWaveDefinition(wave, difficulty);
+  const base = plain.trait === 'boss' ? plain : lengthen(plain);
+  let def: WaveDefinition = base;
+  if (isGreatHordeWave(wave)) {
+    def = {
+      ...base,
+      count: GREAT_HORDE_COUNT,
+      hp: Math.max(1, Math.round((plain.hp * plain.count * GREAT_HORDE_HP_SHARE) / GREAT_HORDE_COUNT)),
+      bounty: Math.max(1, Math.round((plain.bounty * plain.count * GREAT_HORDE_BOUNTY_SHARE) / GREAT_HORDE_COUNT)),
+      spawnInterval: GREAT_HORDE_SPAWN_INTERVAL,
+      horde: true,
+      greatHorde: true,
+    };
+  } else if (isHordeWave(wave)) {
+    def = {
+      ...base,
+      count: base.count * HORDE_COUNT_MULT,
+      hp: Math.round(base.hp * HORDE_HP_MULT),
+      spawnInterval: Number((base.spawnInterval * HORDE_SPAWN_INTERVAL_MULT).toFixed(2)),
+      horde: true,
+    };
+  }
+  if (def.trait === 'boss') {
+    const normal = lengthen(normalWaveDefinition(wave, difficulty));
+    def = {
+      ...def,
+      army: {
+        trait: 'normal',
+        count: Math.round(normal.count * BOSS_ARMY_COUNT_MULT),
+        hp: Math.max(1, Math.round(normal.hp * BOSS_ARMY_HP_MULT)),
+        speed: normal.speed,
+        armor: normal.armor,
+        bounty: Math.max(1, Math.round(normal.bounty * BOSS_ARMY_BOUNTY_MULT)),
+        spawnInterval: normal.spawnInterval,
+      },
+    };
+  }
   const modifier = getWaveModifier(wave);
   return modifier ? { ...def, modifier } : def;
+}
+
+/** Spreads a wave over WAVE_LENGTH_MULT times the creeps, each frailer and worth less. */
+function lengthen(def: WaveDefinition): WaveDefinition {
+  return {
+    ...def,
+    count: Math.round(def.count * WAVE_LENGTH_MULT),
+    hp: Math.max(1, Math.round(def.hp / WAVE_LENGTH_MULT)),
+    bounty: Math.max(1, Math.round(def.bounty / WAVE_LENGTH_MULT)),
+  };
+}
+
+/** Total creeps a wave spawns: its own count, plus escort heroes and a boss army. */
+export function waveCreepTotal(def: WaveDefinition): number {
+  return def.count + (def.modifier === 'escort' ? 2 : 0) + (def.army?.count ?? 0);
+}
+
+/** The plain "normal" creep wave of this number, also used for boss armies. */
+function normalWaveDefinition(wave: number, difficulty: DifficultyId): WaveDefinition {
+  const diff = DIFFICULTY_DEFS[difficulty];
+  const baseHp = Math.round(78 * Math.pow(1.265, wave - 1) * diff.hpMult);
+  return {
+    wave,
+    trait: 'normal',
+    count: 12 + Math.min(16, Math.floor(wave * 0.55)),
+    hp: baseHp,
+    speed: Number(((1.9 + Math.min(0.65, wave * 0.016)) * diff.speedMult).toFixed(2)),
+    armor: Math.min(0.65, (wave >= 6 ? 0.08 : 0) + diff.armorBonus),
+    bounty: Math.max(4, Math.round(5 + wave * 0.65)),
+    spawnInterval: 0.65,
+    clearBonus: Math.round(24 + wave * 4.5),
+  };
 }
 
 // Rebalanced tougher wave curve scaled by selected difficulty
@@ -429,17 +520,7 @@ function baseWaveDefinition(
 
   switch (patternIndex) {
     case 0:
-      return {
-        wave,
-        trait: 'normal',
-        count: 12 + Math.min(16, Math.floor(wave * 0.55)),
-        hp: baseHp,
-        speed: scaleSpeed(1.9 + Math.min(0.65, wave * 0.016)),
-        armor: scaleArmor(wave >= 6 ? 0.08 : 0),
-        bounty: baseBounty,
-        spawnInterval: 0.65,
-        clearBonus,
-      };
+      return normalWaveDefinition(wave, difficulty);
     case 1:
       return {
         wave,

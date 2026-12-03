@@ -6,6 +6,7 @@ import {
   VANGUARD_SPEED_BONUS,
   WARDEN_REGEN_PER_SEC,
   HORDE_COUNT_MULT,
+  GREAT_HORDE_COUNT,
 } from '../domain/constants';
 
 /**
@@ -583,6 +584,11 @@ export const brickLab: WorldDefinition = {
       label: 'Horde',
       detail: `The wave before the boss brings ${HORDE_COUNT_MULT}× the creeps, packed tighter. Cash in before the boss.`,
     },
+    greatHorde: {
+      label: 'Great Horde',
+      detail: `Before every 10th wave, ${GREAT_HORDE_COUNT} bug-bots roll out in one long line. Splash and chain towers feast; a long maze pays off.`,
+    },
+    bossArmy: 'Bug-bots march in first to soak your fire, then the boss follows.',
   },
   sprites,
 };

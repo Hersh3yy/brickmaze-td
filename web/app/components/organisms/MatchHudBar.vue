@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Coins, Heart, Keyboard, Play, Skull } from '@lucide/vue';
-import { DIFFICULTY_DEFS, MAX_WAVES, getWaveModifier, isHordeWave } from '~/game/domain/constants';
+import { DIFFICULTY_DEFS, MAX_WAVES, getWaveModifier, isGreatHordeWave, isHordeWave } from '~/game/domain/constants';
 import type { DifficultyId, GamePhase } from '~/game/domain/types';
 
 const props = defineProps<{
@@ -46,7 +46,11 @@ const world = useWorld();
 const waveModifier = computed(() => getWaveModifier(props.wave));
 const modifierLabel = computed(() => {
   const labels = [
-    isHordeWave(props.wave) ? world.value.text.horde.label : undefined,
+    isGreatHordeWave(props.wave)
+      ? world.value.text.greatHorde.label
+      : isHordeWave(props.wave)
+        ? world.value.text.horde.label
+        : undefined,
     waveModifier.value ? world.value.text.modifiers[waveModifier.value].label : undefined,
   ].filter(Boolean);
   return labels.length ? labels.join(' · ') : undefined;
