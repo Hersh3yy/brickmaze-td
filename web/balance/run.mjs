@@ -10,11 +10,16 @@
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 
 // interopDefault off: otherwise every access to an imported value goes through a proxy,
-// which cost about a fifth of the run time.
-const jiti = createJiti(import.meta.url, { interopDefault: false });
+// which cost about a fifth of the run time. The '~' alias matches Nuxt's (app/), which
+// game code such as services/saves.ts imports through.
+const jiti = createJiti(import.meta.url, {
+  interopDefault: false,
+  alias: { '~': fileURLToPath(new URL('../app', import.meta.url)) },
+});
 
 if (!isMainThread) {
   // Worker: load the TypeScript bot once, then play whatever match the main thread sends.
