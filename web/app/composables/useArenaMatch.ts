@@ -35,6 +35,7 @@ import {
   eliteCount,
   defaultTargetingFor,
   nextUid,
+  reserveUids,
   tileAppliesDebuff,
   resetSimState,
   stepSimulation,
@@ -46,6 +47,8 @@ import {
   getCellColors,
 } from '~/game/domain/synergy';
 import { waveTitle } from '~/game/worlds';
+import { RUN_PHASES, runRecord, type BrickmazeRun, type RunPhase } from '~/game/services/saves';
+import { createAutosaver } from '~/storage/autosave';
 import type {
   BrickColor,
   Coord,
@@ -76,6 +79,8 @@ export interface ArenaMatchOptions {
     synergiesCount: number;
     creepsDefeated: number;
   }) => Promise<MatchSummary>;
+  /** A saved run to pick up where the player left off (see game/services/saves.ts). */
+  resume?: BrickmazeRun | null;
 }
 
 export type HoverTone = 'neutral' | 'good' | 'info' | 'bad';
@@ -300,6 +305,70 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
 
   const sim = createSimState(pathResult.value.length);
 
+  // --- Saved run (Memento): a snapshot at build time, so closing the tab loses nothing.
+  // A wave in progress is not saved; the last save is the moment before Send was pressed,
+  // so a reload mid-wave replays that wave from the same board. See docs/saves.md.
+  let runStartedAt = new Date().toISOString();
+
+  /** A save only fits if it was made on a board of this map's size. */
+  function fitsMap(run: BrickmazeRun): boolean {
+    const fresh = grid.value;
+    return run.map === mapLayout && run.grid.length === fresh.length && run.grid[0]?.length === fresh[0]?.length;
+  }
+
+  const resumed = opts.resume && fitsMap(opts.resume) ? opts.resume : null;
+  if (resumed) {
+    grid.value = resumed.grid;
+    phase.value = resumed.phase;
+    wave.value = resumed.wave;
+    endlessMode.value = resumed.endless;
+    lives.value = resumed.lives;
+    gold.value = resumed.gold;
+    rerollsRemaining.value = resumed.rerolls;
+    draftQueue.value = resumed.draft;
+    placedTurnCoords.value = resumed.placed;
+    towers.value = resumed.towers;
+    speed.value = resumed.speed;
+    sim.longestPathSeen = Math.max(sim.longestPathSeen, resumed.longestPath);
+    sim.totalKills = resumed.kills;
+    runStartedAt = resumed.startedAt;
+    reserveUids(resumed.towers.map((t) => t.id));
+  }
+
+  function snapshotRun(): BrickmazeRun | null {
+    if (!(RUN_PHASES as readonly string[]).includes(phase.value) || sim.matchEnded) return null;
+    return {
+      map: mapLayout,
+      difficulty,
+      phase: phase.value as RunPhase,
+      wave: wave.value,
+      endless: endlessMode.value,
+      lives: lives.value,
+      gold: gold.value,
+      rerolls: rerollsRemaining.value,
+      grid: grid.value,
+      draft: draftQueue.value,
+      placed: placedTurnCoords.value,
+      // Firing animation state is per-frame; a resumed tower starts calm.
+      towers: towers.value.map((t) => ({ ...t, cooldown: 0, recoil: 0, muzzleFlash: 0 })),
+      speed: speed.value,
+      longestPath: sim.longestPathSeen,
+      kills: sim.totalKills,
+      startedAt: runStartedAt,
+    };
+  }
+
+  function persistRun() {
+    const run = snapshotRun();
+    if (run) runRecord.save(run);
+  }
+
+  const autosaver = createAutosaver(persistRun);
+  watch(
+    [grid, phase, wave, endlessMode, lives, gold, rerollsRemaining, draftQueue, placedTurnCoords, towers, speed],
+    () => autosaver.schedule()
+  );
+
   watch(
     pathResult,
     (p) => {
@@ -399,6 +468,8 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   async function finishMatch(won: boolean, wavesCleared: number) {
     if (sim.matchEnded) return;
     sim.matchEnded = true;
+    // The run is over: nothing to continue. Endless mode saves a new one from its next turn.
+    runRecord.clear();
     track('match-end', {
       won,
       difficulty,
@@ -647,6 +718,8 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
 
   function sendWave() {
     if (phase.value !== 'BUILD_MANAGE') return;
+    // The checkpoint a reload mid-wave comes back to: the board as it is before Send.
+    persistRun();
     const count = beginWave(sim, wave.value, difficulty);
     waveStartedAt = performance.now();
     waveGameSeconds = 0;
@@ -907,6 +980,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   function playAgain() {
     track('play-again', { wave: wave.value, difficulty });
     resetAnalytics();
+    runStartedAt = new Date().toISOString();
     const freshGrid = createInitialGrid(mapLayout);
     resetSimState(sim, computeMazePath(freshGrid, mapLayout).length);
     grid.value = freshGrid;
@@ -991,6 +1065,7 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
   }
 
   onMounted(() => {
+    if (resumed) track('match-resume', { wave: wave.value, difficulty, phase: phase.value });
     lastTime = performance.now();
     rafId = requestAnimationFrame(tick);
     window.addEventListener('keydown', onKeyDown);
@@ -999,6 +1074,8 @@ export function useArenaMatch(opts: ArenaMatchOptions) {
 
   onBeforeUnmount(() => {
     trackQuit();
+    autosaver.flush();
+    autosaver.dispose();
     cancelAnimationFrame(rafId);
     clearTimeout(waveReportTimer);
     window.removeEventListener('keydown', onKeyDown);

@@ -14,6 +14,7 @@ import {
 } from '~/games/siege/rules';
 import { modelIconUrl, warmUp } from '~/games/siege/models';
 import { ARMOUR_NAMES, ATTACK_NAMES, GAME_TITLE, ROLES, SIDES, SPELL_TEXT, TAGLINE } from '~/games/siege/theme';
+import { runRecord, setupRecord } from '~/games/siege/saves';
 
 useHead({ title: `${GAME_TITLE} — a toy-house game` });
 
@@ -22,7 +23,15 @@ const { name: playerName } = usePlayerName();
 const { hud, picked, aiming, summary, flash, hint, menu, paused, team } = match;
 
 const screen = ref<'menu' | 'play'>('menu');
-const difficulty = ref<Difficulty>('normal');
+const difficulty = ref<Difficulty>(setupRecord.load()?.difficulty ?? 'normal');
+/** A match left mid-way (tab closed or Leave match). Read again each time the menu shows. */
+const savedRun = shallowRef(runRecord.load());
+const savedRunLabel = computed(() => {
+  const run = savedRun.value;
+  if (!run) return '';
+  const d = DIFFICULTIES.find((x) => x.id === run.difficulty)?.label ?? run.difficulty;
+  return `${clock(run.match.time)} in · ${d}`;
+});
 const canvas = ref<HTMLCanvasElement | null>(null);
 
 const side = SIDES[team];
@@ -109,6 +118,14 @@ async function begin() {
   if (canvas.value) match.attach(canvas.value);
   match.start(difficulty.value);
 }
+async function continueRun() {
+  const run = savedRun.value;
+  if (!run) return;
+  screen.value = 'play';
+  await nextTick();
+  if (canvas.value) match.attach(canvas.value);
+  match.resume(run);
+}
 
 function again() {
   match.start(difficulty.value);
@@ -116,6 +133,7 @@ function again() {
 
 function toMenu() {
   match.stop();
+  savedRun.value = runRecord.load();
   screen.value = 'menu';
 }
 
@@ -172,7 +190,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </div>
         <p class="text-center text-xs text-slate-400 -mt-3">{{ DIFFICULTIES.find((d) => d.id === difficulty)?.text }}</p>
 
-        <TactileButton variant="amber" size="lg" full-width @click="begin">Start the night</TactileButton>
+        <template v-if="savedRun">
+          <TactileButton variant="amber" size="lg" full-width @click="continueRun">Continue the night · {{ savedRunLabel }}</TactileButton>
+          <TactileButton variant="ghost" full-width @click="begin">New night (ends the saved one)</TactileButton>
+        </template>
+        <TactileButton v-else variant="amber" size="lg" full-width @click="begin">Start the night</TactileButton>
 
         <ol class="grid gap-3 sm:grid-cols-3">
           <li v-for="(s, i) in HOW_TO_PLAY" :key="s.title" class="rounded-md bg-[#171E28] border border-[#2C384B] p-3">

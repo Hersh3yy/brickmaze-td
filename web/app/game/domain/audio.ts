@@ -1,8 +1,11 @@
 // Lightweight Web Audio API procedural sound effects for tactile plastic brick & arcade feedback
 
+import { DEFAULT_SETTINGS, settingsRecord } from '~/storage/shared';
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  // Shared by every toy-house game and kept across visits (the `settings` record).
+  private muted = (settingsRecord.load() ?? DEFAULT_SETTINGS).muted;
 
   public isMuted(): boolean {
     return this.muted;
@@ -10,6 +13,7 @@ class SoundEngine {
 
   public setMuted(val: boolean): void {
     this.muted = val;
+    settingsRecord.save({ ...(settingsRecord.load() ?? DEFAULT_SETTINGS), muted: val });
   }
 
   private getContext(): AudioContext | null {

@@ -26,6 +26,8 @@ import {
 } from '~/games/siege/rules';
 import { SiegeRenderer, type Overlay } from '~/games/siege/renderer';
 import { createMatch, isCellFree, sendCommand, step, type MatchState } from '~/games/siege/simulation';
+import { restoreMatch, runRecord, setupRecord, snapshotMatch, type SiegeRun } from '~/games/siege/saves';
+import { createAutosaver } from '~/storage/autosave';
 
 export interface SiegeHud {
   time: number;
@@ -85,6 +87,13 @@ export function useSiegeMatch() {
 
   const team: TeamId = TEAM_OF[HUMAN];
 
+  // A match in progress is written every couple of seconds while it runs, and at once when
+  // the tab is hidden or closed, when the player pauses, or leaves the match.
+  function persist() {
+    if (state && state.winner === null) runRecord.save({ difficulty, match: snapshotMatch(state) });
+  }
+  const autosaver = createAutosaver(persist, 2000);
+
   function say(text: string) {
     flash.value = text;
     clearTimeout(flashTimer);
@@ -143,6 +152,7 @@ export function useSiegeMatch() {
   function togglePause() {
     if (!state || state.winner !== null) return;
     paused.value = !paused.value;
+    if (paused.value) persist();
   }
 
   function handleEvents() {
@@ -183,6 +193,8 @@ export function useSiegeMatch() {
 
   function finish() {
     if (!state || state.winner === null) return;
+    // Decided: nothing left to continue.
+    runRecord.clear();
     const p = state.players[HUMAN]!;
     const won = state.winner === team;
     if (won) soundEngine.playVictory();
@@ -212,6 +224,7 @@ export function useSiegeMatch() {
         handleEvents();
         if (state.winner !== null) break;
       }
+      if (state.winner === null) autosaver.schedule();
       hudAcc += dt;
       if (hudAcc >= 0.1) {
         hudAcc = 0;
@@ -238,11 +251,27 @@ export function useSiegeMatch() {
 
   function start(diff: Difficulty, seed = (Date.now() >>> 0) ^ 0x5eed) {
     difficulty = diff;
+    setupRecord.save({ difficulty: diff });
+    // A new match replaces any saved one; the autosave writes the new one shortly.
+    runRecord.clear();
     state = createMatch({ seed, humans: [HUMAN], difficulty: diff });
     acc = 0;
     summary.value = null;
     menu.value = null;
     paused.value = false;
+    picked.value = null;
+    aiming.value = null;
+    syncHud();
+  }
+
+  /** Pick up a saved match. It starts paused, so the player can look before it runs on. */
+  function resume(run: SiegeRun) {
+    difficulty = run.difficulty;
+    state = restoreMatch(run.match);
+    acc = 0;
+    summary.value = null;
+    menu.value = null;
+    paused.value = true;
     picked.value = null;
     aiming.value = null;
     syncHud();
@@ -364,11 +393,15 @@ export function useSiegeMatch() {
   }
 
   function stop() {
+    persist();
     cancelAnimationFrame(rafId);
     clearTimeout(flashTimer);
   }
 
-  onBeforeUnmount(stop);
+  onBeforeUnmount(() => {
+    stop();
+    autosaver.dispose();
+  });
 
   return {
     hud,
@@ -382,6 +415,7 @@ export function useSiegeMatch() {
     team,
     attach,
     start,
+    resume,
     stop,
     pointerMove,
     pointerLeave,
