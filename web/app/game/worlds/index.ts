@@ -3,6 +3,7 @@ import type { CreepTrait, HeroRole, WaveDefinition } from '../domain/types';
 import { brickLab } from './brickLab';
 import { lightsOut } from './lightsOut';
 import type { WorldDefinition } from './types';
+import { loadSetup, updateSetup } from '../services/saves';
 
 export type { WorldDefinition } from './types';
 
@@ -16,16 +17,9 @@ export type WorldId = keyof typeof WORLDS;
 export const WORLD_LIST = Object.keys(WORLDS) as WorldId[];
 export const DEFAULT_WORLD: WorldId = 'lights_out';
 
-const STORAGE_KEY = 'brickmaze.world';
-
 function readSavedWorld(): WorldId {
-  try {
-    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (saved && saved in WORLDS) return saved as WorldId;
-  } catch {
-    // Private mode or blocked storage: fall back to the default World.
-  }
-  return DEFAULT_WORLD;
+  const saved = loadSetup().world;
+  return saved && saved in WORLDS ? (saved as WorldId) : DEFAULT_WORLD;
 }
 
 /**
@@ -47,11 +41,7 @@ export function activeWorldRef() {
 export function setWorld(id: WorldId) {
   if (!(id in WORLDS)) return;
   active.value = WORLDS[id];
-  try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, id);
-  } catch {
-    // Not saved; the choice still applies for this session.
-  }
+  updateSetup({ world: id });
 }
 
 /** Display name for a wave: its trait's name, or the boss name for that boss wave. */

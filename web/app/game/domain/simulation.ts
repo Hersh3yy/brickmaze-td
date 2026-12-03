@@ -158,6 +158,17 @@ export function nextUid(prefix: string): string {
   return `${prefix}_${uidCounter}`;
 }
 
+/**
+ * After restoring saved ids (a resumed run's towers), make sure new ids start above them,
+ * so a fresh tower never gets the id of a saved one.
+ */
+export function reserveUids(ids: readonly string[]): void {
+  for (const id of ids) {
+    const n = Number(id.slice(id.lastIndexOf('_') + 1));
+    if (Number.isFinite(n) && n > uidCounter) uidCounter = n;
+  }
+}
+
 type Point = { x: number; y: number };
 
 // Particles per burst. Kept small: the board is busy and old phones pay for every one.

@@ -1,8 +1,9 @@
 // The player's name for all the toy-house games, chosen once on the home screen and kept
-// in this browser (localStorage) until a scores server exists. The future Rust server will
+// in this browser (the `player` record, see docs/saves.md) until a scores server exists. The future Rust server will
 // know people by this name, so keep the rules simple and the same on both sides.
 
-const STORAGE_KEY = 'toyhouse.username';
+import { playerRecord } from '~/storage/shared';
+
 export const NAME_MIN = 2;
 export const NAME_MAX = 20;
 const NAME_PATTERN = /^[\p{L}\p{N} _-]+$/u;
@@ -17,11 +18,7 @@ export function checkPlayerName(raw: string): { ok: true; name: string } | { ok:
 }
 
 function readSaved(): string {
-  try {
-    return globalThis.localStorage?.getItem(STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
+  return playerRecord.load()?.name ?? '';
 }
 
 export function usePlayerName() {
@@ -31,11 +28,8 @@ export function usePlayerName() {
     const res = checkPlayerName(raw);
     if (!res.ok) return res.error;
     name.value = res.name;
-    try {
-      globalThis.localStorage?.setItem(STORAGE_KEY, res.name);
-    } catch {
-      // Blocked storage: the name still holds for this visit.
-    }
+    // A refused write (blocked storage) still keeps the name for this visit.
+    playerRecord.save({ name: res.name });
     return null;
   }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { BRICKS_PER_TURN, getWaveDefinition } from '~/game/domain/constants';
 import { waveTitle } from '~/game/worlds';
+import { runRecord } from '~/game/services/saves';
 
 const { profile, ensureLoaded, recordMatchEnd } = useProfile();
 const { selectedMap, selectedDifficulty } = useMatchSetup();
@@ -8,8 +9,13 @@ const { selectedMap, selectedDifficulty } = useMatchSetup();
 // The profile decides starting perks and the board theme, so load it before the match starts.
 await ensureLoaded();
 
+// A saved run wins over the lobby's picks: /play always continues a match in progress.
+// The lobby clears the run when the player asks for a new match.
+const savedRun = runRecord.load();
+
 // Map and difficulty are fixed for the lifetime of a match.
-const difficulty = selectedDifficulty.value;
+const difficulty = savedRun?.difficulty ?? selectedDifficulty.value;
+const mapLayout = savedRun?.map ?? selectedMap.value;
 
 const {
   grid,
@@ -67,9 +73,10 @@ const {
   playAgain,
 } = useArenaMatch({
   profile,
-  mapLayout: selectedMap.value,
+  mapLayout,
   difficulty,
   recordMatchEnd,
+  resume: savedRun,
 });
 
 const world = useWorld();

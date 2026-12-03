@@ -3,6 +3,7 @@ import { ChevronDown, Lock, Play, User } from '@lucide/vue';
 import { BOARD_THEMES, DIFFICULTY_DEFS, DIFFICULTY_LIST, getXpForNextLevel } from '~/game/domain/constants';
 import type { BoardThemeId, DifficultyId } from '~/game/domain/types';
 import { WORLDS, WORLD_LIST, setWorld, type WorldId } from '~/game/worlds';
+import { runRecord } from '~/game/services/saves';
 
 const {
   profile,
@@ -13,7 +14,18 @@ const {
   importCode,
   resetProfile,
 } = useProfile();
-const { selectedMap, selectedDifficulty } = useMatchSetup();
+const { selectedMap, selectedDifficulty, saveSetup } = useMatchSetup();
+
+/** A match left mid-way (tab closed, or back to the lobby). The game is client-only. */
+const savedRun = shallowRef(runRecord.load());
+const savedRunLabel = computed(() => {
+  const run = savedRun.value;
+  return run ? `Wave ${run.wave}${run.endless ? ' (endless)' : ''} · ${DIFFICULTY_DEFS[run.difficulty].label}` : '';
+});
+
+function continueRun() {
+  return navigateTo('/play');
+}
 
 const profileOpen = ref(false);
 
@@ -71,6 +83,9 @@ function themeButtonClass(themeId: BoardThemeId): string {
 }
 
 function startMatch() {
+  // A new match replaces any saved one.
+  runRecord.clear();
+  saveSetup();
   track('match-start', {
     difficulty: selectedDifficulty.value,
     map: selectedMap.value,
@@ -134,7 +149,16 @@ onMounted(() => {
           </button>
         </div>
         <p class="text-xs text-slate-400 text-center min-h-[1rem]">{{ activeDiff.tagline }}</p>
-        <TactileButton variant="primary" size="lg" full-width class="!py-3.5 !text-base" @click="startMatch">
+        <template v-if="savedRun">
+          <TactileButton variant="primary" size="lg" full-width class="!py-3.5 !text-base" @click="continueRun">
+            <Play class="w-4 h-4 fill-current" />
+            <span>Continue · {{ savedRunLabel }}</span>
+          </TactileButton>
+          <TactileButton variant="secondary" size="md" full-width @click="startMatch">
+            <span>New match (ends the saved one)</span>
+          </TactileButton>
+        </template>
+        <TactileButton v-else variant="primary" size="lg" full-width class="!py-3.5 !text-base" @click="startMatch">
           <Play class="w-4 h-4 fill-current" />
           <span>Start</span>
         </TactileButton>

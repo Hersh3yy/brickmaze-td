@@ -2,9 +2,9 @@ import { BOARD_THEMES, DIFFICULTY_DEFS, getXpForNextLevel } from '../domain/cons
 import type { BoardThemeId, DifficultyId, MatchSummary, PlayerProfile } from '../domain/types';
 
 /**
- * Laravel-Ready Persistence Contract.
- * Swap `LocalProfileRepository` with a `LaravelApiProfileRepository` calling
- * GET/PUT `/api/profiles/{profileId}` once the Laravel backend is live.
+ * Persistence contract for the profile (the Repository pattern). The local version reads
+ * and writes the `brickmaze:profile` record; a server version (the planned Rust API) can
+ * implement the same interface without the UI noticing. See docs/saves.md.
  */
 export interface ProfileRepository {
   loadProfile(): Promise<PlayerProfile>;
@@ -13,7 +13,7 @@ export interface ProfileRepository {
   exportTransferCode(profile: PlayerProfile): string;
 }
 
-const STORAGE_KEY = 'brickmaze_td_profile_v1';
+import { profileRecord } from './saves';
 
 function randomChunk(len: number): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -213,25 +213,16 @@ export function decodeProfileTransferCode(
 
 class LocalProfileRepository implements ProfileRepository {
   public async loadProfile(): Promise<PlayerProfile> {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as PlayerProfile;
-        if (parsed && parsed.profileId && parsed.stats) {
-          const level = Math.max(1, parsed.level || 1);
-          const unlockedThemes = computeUnlockedThemes(level);
-          return {
-            ...parsed,
-            level,
-            unlockedThemes,
-            selectedTheme: unlockedThemes.includes(parsed.selectedTheme)
-              ? parsed.selectedTheme
-              : 'toybox_slate',
-          };
-        }
-      }
-    } catch {
-      // Fallback to creating a fresh profile
+    const parsed = profileRecord.load();
+    if (parsed) {
+      const level = Math.max(1, parsed.level || 1);
+      const unlockedThemes = computeUnlockedThemes(level);
+      return {
+        ...parsed,
+        level,
+        unlockedThemes,
+        selectedTheme: unlockedThemes.includes(parsed.selectedTheme) ? parsed.selectedTheme : 'toybox_slate',
+      };
     }
     const fresh = createDefaultProfile();
     await this.saveProfile(fresh);
@@ -244,11 +235,8 @@ class LocalProfileRepository implements ProfileRepository {
       unlockedThemes: computeUnlockedThemes(profile.level),
       updatedAt: new Date().toISOString(),
     };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stamped));
-    } catch {
-      // Ignore storage quota errors cleanly
-    }
+    // A refused write (full or blocked storage) keeps the profile for this visit only.
+    profileRecord.save(stamped);
     return stamped;
   }
 
