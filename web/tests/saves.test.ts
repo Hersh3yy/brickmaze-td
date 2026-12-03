@@ -114,6 +114,21 @@ describe('Hallway Siege snapshot', () => {
     expect(JSON.stringify(snapshotMatch(restored))).toBe(JSON.stringify(snapshotMatch(original)))
   })
 
+  it('plays on from a save written before repairs and spell buy-backs existed', () => {
+    const state = createMatch({ seed: 9, humans: [0] })
+    for (let i = 0; i < 20 * 30; i++) step(state)
+    const snap = JSON.parse(JSON.stringify(snapshotMatch(state)))
+    for (const p of snap.players) {
+      delete p.repairs
+      delete p.recharges
+    }
+    const restored = restoreMatch(snap)
+    expect(restored.players[0]!.repairs).toBe(0)
+    expect(restored.players[0]!.recharges).toEqual({ blast: 0, heal: 0, rush: 0 })
+    for (let i = 0; i < 20 * 30; i++) step(restored)
+    expect(restored.players.every((p) => Number.isFinite(p.gold))).toBe(true)
+  })
+
   it('does not load a match that has already ended', () => {
     const state = createMatch({ seed: 1, humans: [], difficulty: 'normal' })
     state.winner = 0

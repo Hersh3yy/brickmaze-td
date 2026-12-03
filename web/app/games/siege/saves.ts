@@ -32,6 +32,16 @@ export function restoreMatch(snap: MatchSnapshot): MatchState {
   const copy = structuredClone(snap);
   const units: Unit[] = copy.units.map(({ targetId: _t, ...u }) => ({ ...u, target: null }));
   const state: MatchState = { ...copy, units, fx: [], queue: [], events: [] };
+  // Fields added after a save may have been written (3 Dec: repairs, spell buy-backs):
+  // fill them in, so an older save plays on instead of breaking.
+  for (const p of state.players) {
+    p.repairs ??= 0;
+    p.recharges ??= { blast: 0, heal: 0, rush: 0 };
+  }
+  for (const b of state.buildings) {
+    b.armourUntil ??= -1;
+    b.rushUntil ??= -1;
+  }
   const byId = new Map<number, Unit | Building | Castle>();
   for (const e of [...state.units, ...state.buildings, ...state.castles]) byId.set(e.id, e);
   copy.units.forEach((saved, i) => {
