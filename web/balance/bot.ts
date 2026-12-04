@@ -40,6 +40,7 @@ import type {
   DifficultyId,
   GridCell,
   MapLayoutId,
+  TileCombatModifiers,
   Tower,
   TowerLevel,
   TowerType,
@@ -51,6 +52,8 @@ export interface Strategy {
   nextTower(towerCount: number): TowerType;
   /** Spend on upgrades before new towers (true) or the other way round. */
   upgradeFirst: boolean;
+  /** Open with a sniper when the first repeater's brick does nothing to a crowd. */
+  brickAwareOpener?: boolean;
 }
 
 export const STRATEGIES: Strategy[] = [
@@ -59,11 +62,13 @@ export const STRATEGIES: Strategy[] = [
     name: 'balanced',
     nextTower: (n) => (['repeater', 'cannon', 'sniper', 'pulse', 'harpoon'] as const)[n % 5]!,
     upgradeFirst: false,
+    brickAwareOpener: true,
   },
   {
     name: 'upgrader',
     nextTower: (n) => (['repeater', 'cannon', 'sniper', 'pulse', 'harpoon'] as const)[n % 5]!,
     upgradeFirst: true,
+    brickAwareOpener: true,
   },
   {
     name: 'snipers',
@@ -245,6 +250,18 @@ function draftTurn(prev: GridCell[][], map: MapLayoutId, rng: () => number): Gri
   return grid;
 }
 
+/** Does this brick's ammo do something to a crowd (slow, poison, burn, chain, splash, shred)? */
+function hasCrowdEffect(mods: TileCombatModifiers): boolean {
+  return (
+    mods.slowFactor > 0 ||
+    mods.poisonDpsRatio > 0 ||
+    mods.burnDpsRatio > 0 ||
+    mods.chainCount > 0 ||
+    mods.extraSplashRadius > 0 ||
+    mods.armorShred
+  );
+}
+
 /** Spend gold on new towers and upgrades according to the strategy. */
 function spend(
   grid: GridCell[][],
@@ -275,22 +292,41 @@ function spend(
     return true;
   };
 
-  const tryBuy = (): boolean => {
-    const type = strategy.nextTower(towers.length);
-    const def = TOWER_DEFS[type];
-    if (def.cost > state.gold) return false;
-    const taken = new Set(towers.map((t) => `${t.x},${t.y}`));
-    let best: { x: number; y: number; score: number } | null = null;
+  const taken = () => new Set(towers.map((t) => `${t.x},${t.y}`));
+  const bestSpot = (type: TowerType) => {
+    const used = taken();
+    let best: { x: number; y: number; score: number; mods: TileCombatModifiers } | null = null;
     for (const row of grid) {
       for (const cell of row) {
-        if (!isBrickCell(cell) || taken.has(`${cell.x},${cell.y}`)) continue;
+        if (!isBrickCell(cell) || used.has(`${cell.x},${cell.y}`)) continue;
         const mods = cachedTileModifiers(grid, cell.x, cell.y);
-        const cov = towerValue(grid, path, type, cell.x, cell.y, def.baseRange * mods.rangeMult);
+        const cov = towerValue(grid, path, type, cell.x, cell.y, TOWER_DEFS[type].baseRange * mods.rangeMult);
         // Coloured bricks load elemental ammo, so they are worth more than gray walls.
         const score = cov * (mods.primaryElement === 'kinetic' ? 1 : 1.4);
-        if (!best || score > best.score) best = { x: cell.x, y: cell.y, score };
+        if (!best || score > best.score) best = { x: cell.x, y: cell.y, score, mods };
       }
     }
+    return best;
+  };
+
+  const tryBuy = (): boolean => {
+    let type = strategy.nextTower(towers.length);
+    let best = bestSpot(type);
+    // A lone first repeater only holds wave 1 when its brick slows, burns, poisons, chains
+    // or splashes. On any other brick a player opens with a sniper instead.
+    if (
+      strategy.brickAwareOpener &&
+      towers.length === 0 &&
+      type === 'repeater' &&
+      best &&
+      !hasCrowdEffect(best.mods) &&
+      TOWER_DEFS.sniper.cost <= state.gold
+    ) {
+      type = 'sniper';
+      best = bestSpot(type);
+    }
+    const def = TOWER_DEFS[type];
+    if (def.cost > state.gold) return false;
     if (!best || best.score < 3) return false;
     state.uid += 1;
     towers.push({
