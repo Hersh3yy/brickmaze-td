@@ -121,13 +121,34 @@ Later hours may bring rats (a Gnawer that needs two knots) and Paper Pilots. Not
 - A driver that heads straight for every button and never dodges is caught after 3 or 4 buttons. Dodging is the game from the second mouse on.
 - No person has played it yet. The first hour is a guess and will need a retune after Hiren's first runs.
 
+## The score, for the house economy
+
+Toy House is meant to become a hub where the first plays of a day turn a game's score into a shared currency (Hiren, 10 Dec). None of that is built. For this game it means:
+
+- **A run ends in one plain number:** the score. The hour reached and the buttons taken are for bragging only.
+- **What a score is made of.** A button is worth 6.6 points on average. A driver who knots mice before taking buttons gets about 15 per button. An hour is 8 buttons, so a good hour is worth roughly 120 points.
+- **What a good score looks like.** These come from test drivers, not from people, so treat them as a first guess:
+
+| Who | Score | Where the run ends |
+| --- | --- | --- |
+| Never dodges | about 25 | 9 PM, after 3 or 4 buttons |
+| First runs (guess) | 30 to 150 | 9 PM to 10 PM |
+| Getting it (guess) | 150 to 500 | 11 PM to 1 AM |
+| Good (guess) | 500 to 1,500 | 2 AM to dawn |
+| Careful look-ahead test driver, 12 runs | 190 to 4,900, half of them above 1,400 | mostly 2 AM to 10 AM |
+
+- **For an exchange rate:**
+  - The run is endless, so the score has no ceiling. The rate should flatten at the top (for example full value up to 500, then less and less), or the best players print money.
+  - One lucky button can swing a run: Grandma's brooch with a full multiplier is 375 points. A rate on the best of the day's three plays is steadier than a rate on their sum.
+  - Set the rate after real runs. The guesses above will move with the first retune.
+
 ## Ready for a score server
 
 - The simulation runs in fixed steps of 1/60 s and changes only through the driver's input for that step (gas, steering, a point to drive to, call the Top).
 - Everything random (button kind and place, mouse hole, Top timing) comes from one seeded generator kept inside the run state.
 - With the same seed and the same inputs, two computers play exactly the same run. A later Rust server can replay a run to check a score.
 - Finger positions are rounded to whole board pixels before they reach the simulation.
-- **Not done yet:** the inputs of a run are not recorded. And the simulation uses `Math.sin`, `Math.cos` and `Math.atan2`, which may differ in the last digit between a browser and Rust. A replay server needs either a shared table for those or its own rule for ties.
+- **Not done yet:** the inputs of a run are not recorded. A finger-driven run changes its input almost every step, so a 5-minute run is about 18,000 entries. That is fine to send to a server once, but too much to rewrite into the browser's save every 2 seconds, so recording needs its own small design. And the simulation uses `Math.sin`, `Math.cos` and `Math.atan2`, which may differ in the last digit between a browser and Rust. A replay server needs either a shared table for those or its own rule for ties.
 - A **daily seed** (everyone gets the same buttons that day) is a small step from there. Not in the first version.
 
 ## Saves
