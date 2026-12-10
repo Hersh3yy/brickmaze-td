@@ -11,7 +11,7 @@ key list, and the rules for adding or changing a save.
         │  load() / save() / clear()
         ▼
  records            app/storage/record.ts   defineRecord: key, version, migrations, parse
- per-game records   app/game/services/saves.ts, app/games/siege/saves.ts, app/storage/shared.ts
+ per-game records   app/game/services/saves.ts, app/games/<game>/saves.ts, app/storage/shared.ts
         │  strings
         ▼
  store              app/storage/store.ts    localStorage, or memory when the browser blocks it
@@ -47,6 +47,8 @@ is `<game>:<name>`.
 | `toyhouse:brickmaze:run` | the match in progress | any build action, before Send, tab hidden |
 | `toyhouse:siege:setup` | last difficulty | match start |
 | `toyhouse:siege:run` | the match in progress | every 2 s while running, on pause, on leave, tab hidden |
+| `toyhouse:button-run:best` | best score with its buttons, latest hour reached, runs finished | run end |
+| `toyhouse:button-run:run` | the run in progress | every 2 s while running, on pause, on leave, tab hidden |
 
 Older builds used `toyhouse.username`, `brickmaze_td_profile_v1` and `brickmaze.world`.
 Records read those once when their own key is empty and leave the old keys in place, so

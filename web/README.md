@@ -35,6 +35,7 @@ sounds are synthesised, sprites are drawn in code.
 | `tests/` | Vitest. `simulation.test.ts` shows how to play a wave headlessly with a seeded RNG |
 | `app/storage/`, `*/saves.ts` | Saves for both games: records, migrations, autosave. See [docs/saves.md](docs/saves.md) |
 | `app/games/siege/`, `app/pages/siege.vue` | Hallway Siege, the second toy-house game (castle against castle). See [docs/hallway-siege.md](docs/hallway-siege.md) |
+| `app/games/button-run/`, `app/pages/button-run.vue` | Button Run, the third toy-house game (drive, collect buttons, knot the mice's tails). See [docs/button-run.md](docs/button-run.md) |
 | `app/lore/` | The toys and mice as plain data, shared between the games |
 | `app/composables/usePlayerName.ts` | The player's name for all games (localStorage key `toyhouse.username`), asked on the home screen |
 
