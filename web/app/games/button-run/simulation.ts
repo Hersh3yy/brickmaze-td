@@ -538,16 +538,21 @@ function takeButton(state: RunState) {
   state.button = newButton(state);
 }
 
+/** Effects fade by themselves. `step` does this; after the run is over the frame loop does. */
+export function ageFx(state: RunState, dt: number) {
+  for (let i = state.fx.length - 1; i >= 0; i--) {
+    const f = state.fx[i]!;
+    f.ttl -= dt;
+    if (f.ttl <= 0) state.fx.splice(i, 1);
+  }
+}
+
 export function step(state: RunState, input: DriveInput = NO_INPUT) {
   if (state.over) return;
   state.tick++;
   state.time = state.tick * TICK;
 
-  for (let i = state.fx.length - 1; i >= 0; i--) {
-    const f = state.fx[i]!;
-    f.ttl -= TICK;
-    if (f.ttl <= 0) state.fx.splice(i, 1);
-  }
+  ageFx(state, TICK);
 
   driveCar(state, input);
   runTop(state, input);
