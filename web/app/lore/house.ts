@@ -259,6 +259,50 @@ const TIN_TITAN_MODEL: VoxelBuild = {
   },
 };
 
+/**
+ * Pullback Racer: a low red pull-back racing car, the first of the toy cars. Fat rubber
+ * tyres, a white racing stripe, a blue bubble canopy and a little wing at the back.
+ */
+const PULLBACK_RACER_MODEL: VoxelBuild = {
+  size: [20, 12, 8],
+  sculpt(s) {
+    for (const x of [5, 15]) {
+      for (const side of [-1, 1]) {
+        s.ell(x, 6 + side * 3.6, 1.7, 1.7, 1, 1.7, 't');
+        s.ell(x, 6 + side * 4.5, 1.7, 0.7, 0.3, 0.7, 'N');
+      }
+    }
+    s.box(2.4, 3.2, 1.2, 17, 8.8, 3.4, 'F');
+    s.ell(16.6, 6, 2.3, 2.6, 2.8, 1.1, 'F');
+    s.box(2.4, 5.3, 3.4, 18.6, 6.7, 3.7, 'X');
+    s.ell(9.2, 6, 3.9, 3, 2.2, 1.5, 'I');
+    s.rod(3.2, 4.2, 3.4, 3.2, 4.2, 5.2, 0.3, 'N');
+    s.rod(3.2, 7.8, 3.4, 3.2, 7.8, 5.2, 0.3, 'N');
+    s.box(2.2, 3, 5.2, 4.4, 9, 5.7, 'T');
+    s.ell(18.7, 4.4, 2.4, 0.4, 0.6, 0.5, 'Y');
+    s.ell(18.7, 7.6, 2.4, 0.4, 0.6, 0.5, 'Y');
+  },
+};
+
+const PULLBACK_RACER: SpriteGrid = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.oo.............',
+  'oTTo..ooooo.....',
+  '.oo..oWWWWRo....',
+  '.oooooWWWWRRooo.',
+  'oRRRRRRRRRRRRRRo',
+  'oDDSSSSSSSSSSDYo',
+  'oooKKoooooKKooo.',
+  '.oKkkKo..oKkkKo.',
+  '.oKkkKo..oKkkKo.',
+  '..oKKo....oKKo..',
+  '................',
+  '................',
+];
+
 /** Toys of the house: the Night Shift. */
 export const TOYS = {
   clockworkCorporal: {
@@ -302,6 +346,13 @@ export const TOYS = {
     frames: [TIPPER_TRUCK],
     palette: { o: INK, Y: '#C9CFD8', L: '#F4F6F9', R: '#5FB0E8', D: '#2F6FA0', W: '#F2C230', K: '#2A2A30', k: '#8B8B95' },
     model: TIN_TITAN_MODEL,
+  },
+  pullbackRacer: {
+    name: 'Pullback Racer',
+    about: 'A red pull-back racing car. Fastest thing on the kitchen floor, and it has never once found its brakes.',
+    frames: [PULLBACK_RACER],
+    palette: { o: INK, R: '#D64545', D: '#9C2C2C', S: '#F4F1EA', W: '#8EC0F0', T: '#C9CFD8', Y: '#F2C230', K: '#2A2A30', k: '#8B8B95' },
+    model: PULLBACK_RACER_MODEL,
   },
 } satisfies Record<string, Character>;
 
