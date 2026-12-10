@@ -2,9 +2,10 @@
 import { Play } from '@lucide/vue';
 import { CLAN, TOYS, type Character } from '~/lore/house';
 import { modelIconUrl } from '~/games/siege/models';
+import { modelIconUrl as buttonRunIcon } from '~/games/button-run/models';
 import type { TeamId } from '~/games/siege/rules';
 
-useHead({ title: 'Toy House — two toy games' });
+useHead({ title: 'Toy House — three toy games' });
 
 const { name, save } = usePlayerName();
 const { ensureLoaded, updateDisplayName } = useProfile();
@@ -46,12 +47,19 @@ const GAMES = [
     tags: 'Castle against castle · 2 against 2',
     cast: [icon(TOYS.bigRex, 0), icon(TOYS.tinTitan, 0), icon(CLAN.cellarKing, 1)],
   },
+  {
+    to: '/button-run',
+    title: 'Button Run',
+    text: 'Drive the pull-back racer over the kitchen floor and bring the buttons home. Every button brings out one more mouse.',
+    tags: 'Arcade · one more run',
+    cast: [buttonRunIcon(TOYS.pullbackRacer), buttonRunIcon(CLAN.scamp), buttonRunIcon(TOYS.hummingTop)],
+  },
 ];
 </script>
 
 <template>
   <div class="min-h-[100dvh] flex items-center justify-center p-4 bg-[#0E1218]">
-    <div class="w-full max-w-3xl space-y-8">
+    <div class="w-full max-w-5xl space-y-8">
       <div class="text-center space-y-2">
         <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-amber-200">Toy House</h1>
         <p class="text-slate-300" style="text-wrap: balance">
@@ -83,7 +91,7 @@ const GAMES = [
         <button type="button" class="underline decoration-dotted hover:text-slate-200 cursor-pointer" @click="changeName">change</button>
       </p>
 
-      <div :class="['grid gap-4 sm:grid-cols-2 transition-opacity', editing ? 'opacity-40 pointer-events-none' : '']">
+      <div :class="['grid gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity', editing ? 'opacity-40 pointer-events-none' : '']">
         <NuxtLink
           v-for="g in GAMES"
           :key="g.to"
