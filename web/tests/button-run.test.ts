@@ -294,8 +294,8 @@ describe('Button Run: the top', () => {
     dropTop(s, 300, 300, TOP.warn, false)
     const early = run(s, seconds(TOP.warn) - 3)
     expect(early.some((e) => e.kind === 'topLands')).toBe(false)
-    // A mouse just inside the ring as the top lands.
-    addMouse(s, 300 + TOP.ring - 20, 300, 0)
+    // A mouse inside the ring as the top lands, with the top between it and the car.
+    addMouse(s, 300 - TOP.ring / 2, 280, 0)
     const events = run(s, seconds(TOP.life) + 4)
     expect(events.filter((e) => e.kind === 'topLands')).toHaveLength(1)
     expect(events.some((e) => e.kind === 'flung')).toBe(true)
