@@ -2,6 +2,7 @@
  * Ball Dash theme layer: which house characters play which rule, and every name and line
  * of text the player reads. The rules (`rules.ts`) never see any of this.
  */
+import { ART } from '~/lore/art';
 import { CLAN, TOYS, type Character } from '~/lore/house';
 import type { CrashCause, GateStyle, ObstacleKind } from './rules';
 
@@ -9,6 +10,8 @@ export const GAME_TITLE = 'Ball Dash';
 export const TAGLINE = 'Lights out. One toy soldier, one basketball, one long hallway, and the mice are out.';
 
 export const HERO: Character = TOYS.ballCorporal;
+/** Generated art for the hero, drawn in two parts so the ball can turn under the rider. */
+export const HERO_ART = { rider: ART.ballRider, ball: ART.basketball };
 
 export const THINGS: Record<Exclude<ObstacleKind, 'gate'>, Character> = {
   scamp: CLAN.scamp,

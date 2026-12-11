@@ -89,6 +89,19 @@ export const CAST = [
     id: 'spitballer',
     prompt: 'A brown house mouse (#9A7356) sitting up on its hind legs facing right, cheeks puffed full, a straight red and white striped drinking straw in its mouth pointing forward to the right, pink ear and tail.',
   },
+  // Ball Dash: the rider and his ball are drawn apart so the ball can turn under him.
+  {
+    id: 'ballRider',
+    prompt: 'A green plastic toy army man (olive green #6E8B3D, light #A3BC62, dark #465C25) with a helmet, standing upright with both feet together on tiptoe, both arms stretched out sideways for balance, a brass wind-up key on his back, facing right. No base, no ball, nothing under his feet.',
+  },
+  {
+    id: 'basketball',
+    prompt: 'An orange toy basketball (#E8772E, light #F6A764, dark #B5531A) with dark brown seams (#3A1E12): one curved seam and one straight seam, a small white glint at the top left. Seen straight on, perfectly round. Ignore the facing rule: it is a ball.',
+  },
+  {
+    id: 'ballCorporal',
+    prompt: 'A green plastic toy army man (olive green #6E8B3D) with a helmet, balancing on top of an orange toy basketball (#E8772E) with dark seams, arms stretched out for balance, a brass wind-up key on his back, the ball rolling to the right.',
+  },
   {
     id: 'sprungTrap',
     prompt: 'A wooden mousetrap seen from the side: flat light wooden board (#C9955A, dark #8A5A2E), a steel snap bar (#A9B1BC) raised up high and ready, a little yellow cube of cheese (#F2C230) on the catch at the right end. No mouse.',

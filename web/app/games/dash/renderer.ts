@@ -9,10 +9,11 @@
  *   then drawn at whole canvas pixels with smoothing off, so they stay crisp.
  * - Furniture is drawn in code from a few flat colours with the house's INK outline.
  */
+import { bakeArt } from '~/game/worlds/art';
 import { INK, RIDER_ROWS, type Character } from '~/lore/house';
 import { BOARD_H, BOARD_W, BOWL_ROLL, FLOOR_Y, HERO_X, type ObstacleKind } from './rules';
 import { pilotY, type Obstacle, type RunEvent, type RunState } from './simulation';
-import { HERO, THINGS } from './theme';
+import { HERO, HERO_ART, THINGS } from './theme';
 
 /** Canvas pixels per board pixel. */
 export const RES = 3;
@@ -84,16 +85,65 @@ function bakeGrid(rows: string[], palette: Record<string, string>, flip: boolean
   return c;
 }
 
-const sprites = new Map<string, HTMLCanvasElement>();
-function sprite(ch: Character, frame: number, flip: boolean): HTMLCanvasElement {
-  const f = frame % ch.frames.length;
+/** A baked sprite and how to draw it: board units per canvas pixel, and its foot row. */
+interface Baked {
+  img: HTMLCanvasElement;
+  /** Board units per sprite canvas pixel. */
+  scale: number;
+  /** Ground line inside the canvas, in canvas pixels from the top. */
+  ground: number;
+}
+
+const sprites = new Map<string, Baked>();
+/**
+ * A character facing right (or mirrored). With generated art it is baked at full screen
+ * resolution, as tall as its pixel grid would be drawn, and bobs on odd frames.
+ */
+function sprite(ch: Character, frame: number, flip: boolean): Baked {
+  const f = frame % (ch.art ? 2 : ch.frames.length);
   const key = `${ch.name}:${f}:${flip ? 1 : 0}`;
-  let c = sprites.get(key);
+  let b = sprites.get(key);
+  if (!b) {
+    if (ch.art) {
+      // Fit inside the box the old pixel grid filled, so the art matches the hit box.
+      const grid = ch.frames[0]!;
+      const fit = Math.min(grid.length, (grid[0]!.length * ch.art.grid.length) / ch.art.grid[0]!.length);
+      const a = bakeArt(ch.art, fit * ART * RES, { mirror: flip, bob: f === 1 });
+      b = { img: a.canvas, scale: 1 / RES, ground: a.groundY };
+    } else {
+      const img = bakeGrid(ch.frames[f]!, ch.palette, flip);
+      b = { img, scale: ART, ground: img.height };
+    }
+    sprites.set(key, b);
+  }
+  return b;
+}
+
+/** The ball art in its four quarter turns. */
+const heroParts = new Map<string, HTMLCanvasElement>();
+function heroBall(quarter: number): HTMLCanvasElement {
+  const key = `ball:${quarter}`;
+  let c = heroParts.get(key);
   if (!c) {
-    c = bakeGrid(ch.frames[f]!, ch.palette, flip);
-    sprites.set(key, c);
+    const flat = bakeArt(HERO_ART.ball, 12 * ART * RES).canvas;
+    c = makeCanvas(flat.width, flat.width);
+    const ctx = c.getContext('2d')!;
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate((quarter * Math.PI) / 2);
+    ctx.drawImage(flat, -flat.width / 2, -flat.height / 2);
+    heroParts.set(key, c);
   }
   return c;
+}
+const riders = new Map<boolean, { img: HTMLCanvasElement; ground: number }>();
+function heroRider(bob: boolean): { img: HTMLCanvasElement; ground: number } {
+  let r = riders.get(bob);
+  if (!r) {
+    const a = bakeArt(HERO_ART.rider, RIDER_ROWS * ART * RES, { bob });
+    r = { img: a.canvas, ground: a.groundY };
+    riders.set(bob, r);
+  }
+  return r;
 }
 
 /** A small stable number per thing, for colours that must not flicker. */
@@ -236,10 +286,7 @@ export class DashRenderer {
       ctx.fillRect(HERO_X - 24 - wob, Math.round(y) + 6, 8, 2);
     }
     const frame = state.crash ? 0 : Math.floor(this.spin) % 4;
-    const img = sprite(HERO, frame, false);
-    const left = Math.round((HERO_X - size / 2) * RES) / RES;
-    // The sprite is the rider on top of the ball; y is the ball's middle.
-    const top = Math.round((y - size / 2 - RIDER_ROWS * ART) * RES) / RES;
+    const snap = (v: number) => Math.round(v * RES) / RES;
     if (fast) {
       ctx.globalAlpha = 0.45;
       ctx.fillStyle = '#FDBA3B';
@@ -248,7 +295,14 @@ export class DashRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    ctx.drawImage(img, left, top, size, img.height * ART);
+    // The ball turns a quarter at a time under the rider; y is the ball's middle.
+    const ball = heroBall(frame);
+    const bw = ball.width / RES;
+    ctx.drawImage(ball, snap(HERO_X - bw / 2), snap(y - bw / 2), bw, bw);
+    const rider = heroRider(frame % 2 === 1);
+    const rw = rider.img.width / RES;
+    // His feet sink one art pixel into the top of the ball, so he stands on it.
+    ctx.drawImage(rider.img, snap(HERO_X - rw / 2), snap(y - size / 2 + ART / 2 - rider.ground / RES), rw, rider.img.height / RES);
     if (state.crash) {
       // Seeing stars.
       const t = performance.now() / 200;
@@ -268,9 +322,9 @@ export class DashRenderer {
     const walking = o.awake && !o.hit && o.speed > 0;
     const frame = walking ? Math.floor(state.time * (o.kind === 'pilot' ? 6 : 9) + o.id) : 0;
     let flip = true;
-    const img0 = sprite(ch, frame, flip);
-    const w = img0.width * ART;
-    const h = img0.height * ART;
+    const b0 = sprite(ch, frame, flip);
+    const w = b0.img.width * b0.scale;
+    const h = b0.ground * b0.scale;
     let cx = x + o.w / 2;
     let foot = o.kind === 'pilot' ? pilotY(o, state.time) + h / 2 : FLOOR_Y + 2;
     let angle = 0;
@@ -293,13 +347,14 @@ export class DashRenderer {
       if (alpha <= 0) return;
     }
 
-    const img = sprite(ch, frame, flip);
+    const { img, scale } = sprite(ch, frame, flip);
+    const ih = img.height * scale;
     ctx.globalAlpha = alpha;
     if (angle) {
       ctx.save();
       ctx.translate(cx, foot - h / 2);
       ctx.rotate(angle);
-      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.drawImage(img, -w / 2, -h / 2, w, ih);
       ctx.restore();
     } else {
       // Feet on the floor; a small shadow under floor things.
@@ -308,7 +363,7 @@ export class DashRenderer {
         ctx.fillRect(Math.round(cx - w / 3), FLOOR_Y - 1, Math.round((w * 2) / 3), 2);
       }
       const snap = (v: number) => Math.round(v * RES) / RES;
-      ctx.drawImage(img, snap(cx - w / 2), snap(foot - h), w, h);
+      ctx.drawImage(img, snap(cx - w / 2), snap(foot - h), w, ih);
     }
     ctx.globalAlpha = 1;
   }

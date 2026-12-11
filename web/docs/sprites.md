@@ -1,6 +1,6 @@
 # Generated sprites
 
-The toys and mice in BrickMaze TD (Lights Out) and Hallway Siege are drawn from generated art, not from their voxel models. The art lives as plain pixel grids in `app/lore/art.ts`, so a change shows up as text in a diff and the colours cannot drift.
+The toys and mice in BrickMaze TD (Lights Out), Hallway Siege and Ball Dash are drawn from generated art, not from their voxel models. The art lives as plain pixel grids in `app/lore/art.ts`, so a change shows up as text in a diff and the colours cannot drift.
 
 ## How it is made
 
@@ -18,5 +18,6 @@ The toys and mice in BrickMaze TD (Lights Out) and Hallway Siege are drawn from 
 
 - BrickMaze TD: `sprites.art` in the Lights Out World maps towers, creeps and heroes to art. `spriteAtlas` uses it in place of the voxel bake and keeps the model's size and muzzle. Elite towers get the gold trim.
 - Hallway Siege: a `Character` with `art` is drawn from it in `games/siege/models.ts`.
+- Ball Dash: mice, rats, traps and pilots use the same art, fitted inside the box their old pixel grid filled so it matches the hit box. The hero is two pieces, `ballRider` on top of `basketball`, so the ball can turn a quarter at a time under him; `ballCorporal` is the one-piece version for icons.
 
 The voxel models stay as the fallback: drop an `art` entry and that character is 3D again.

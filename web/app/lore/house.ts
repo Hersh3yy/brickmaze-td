@@ -376,6 +376,7 @@ const BALL_CORPORAL_MODEL: VoxelBuild = {
 export const TOYS = {
   ballCorporal: {
     name: 'Ball Corporal',
+    art: ART.ballCorporal,
     about: 'A Clockwork Corporal who found a toy basketball under the sofa and taught himself to ride it.',
     frames: [0, 1, 2, 3].map(ballFrame),
     palette: {
