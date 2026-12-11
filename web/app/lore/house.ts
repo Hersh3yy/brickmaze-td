@@ -301,12 +301,21 @@ function marbleFrame(quarterTurns: number): SpriteGrid {
 
 /** Glassie in 3D: a glass ball with the swirl showing through and a white glint. */
 const GLASSIE_MODEL: VoxelBuild = {
-  size: [10, 10, 10],
+  size: [10, 10, 8],
   sculpt(s) {
-    s.ell(5, 5, 5, 4.6, 4.6, 4.6, 'u');
-    s.rod(2.6, 3.4, 6.4, 5.4, 6.8, 3.2, 0.7, 'F');
-    s.rod(5.4, 6.8, 3.2, 7.6, 4.6, 6.6, 0.7, 'Y');
-    s.ell(4.2, 4, 8.4, 0.9, 0.9, 0.7, 'X');
+    // The baker's camera looks down at the floor, which stretches height on screen; a ball a
+    // little flatter than round comes out round.
+    const SQ = 0.8;
+    s.ell(5, 5, 4.6 * SQ, 4.6, 4.6, 4.6 * SQ, 'I');
+    // Two swirl bands just under the glass, tilted different ways, so one shows from any side.
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const c = Math.cos(a) * 4.3;
+      const n = Math.sin(a) * 4.3;
+      s.ell(5 + c, 5 + n * 0.5, (4.6 + n * 0.87) * SQ, 0.8, 0.8, 0.8, 'F');
+      s.ell(5 + n * 0.6, 5 + c, (4.6 - n * 0.8) * SQ, 0.7, 0.7, 0.7, 'Y');
+    }
+    s.ell(4, 4, 7.6 * SQ, 1, 1, 0.8, 'X');
   },
 };
 
