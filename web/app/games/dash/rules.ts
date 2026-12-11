@@ -39,10 +39,10 @@ export const SPEED = {
   top: 320,
   rampMetres: 1200,
   rollMax: 60,
-  /** Roll gained per second on the floor. */
-  rollGain: 48,
-  /** Roll lost per second in the air. */
-  rollAirLoss: 18,
+  /** Roll gained per second on the floor: a second of rolling from nothing to bowling speed. */
+  rollGain: 36,
+  /** Roll lost per second in the air: one full hop from full roll leaves just enough to bowl. */
+  rollAirLoss: 40,
 };
 
 /** Rolling this fast (or faster) on the floor bowls a Scamp over. */
