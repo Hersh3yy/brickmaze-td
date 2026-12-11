@@ -19,6 +19,7 @@ import type {
  * once into offscreen canvases (at 2x), so a World costs nothing per frame.
  */
 
+import type { SpriteArt } from './art';
 import type { MaterialMap, VoxelBuild } from './voxel';
 
 export type PaletteMap = Record<string, string>;
@@ -126,6 +127,16 @@ export interface WorldSprites {
   elements: Record<AmmoElement, ElementShades>;
   /** Optional 3D models; see VoxelSet. The pixel grids above stay as the fallback. */
   voxels?: VoxelSet;
+  /**
+   * Optional generated art (see game/worlds/art.ts). In a 3D World a tower, creep or hero
+   * with art is drawn from it instead of its voxel model, at the model's size, facing
+   * left or right; the model still sets its size and muzzle.
+   */
+  art?: {
+    towers?: Partial<Record<TowerType, SpriteArt>>;
+    creeps?: Partial<Record<CreepTrait, SpriteArt>>;
+    heroes?: Partial<Record<HeroRole, SpriteArt>>;
+  };
 }
 
 /**

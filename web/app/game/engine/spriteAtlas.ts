@@ -2,6 +2,7 @@ import type { BrickColor, CreepTrait, HeroRole, TowerType } from '../domain/type
 import { activeWorld } from '../worlds';
 import { refineGrid } from '../worlds/refine';
 import type { AmmoElement, SpriteGrid, WorldDefinition } from '../worlds/types';
+import { bakeArt, type SpriteArt } from '../worlds/art';
 import { bakeVoxelSprite, sculptModel, tonesFrom } from '../worlds/voxel';
 import type { VoxelBuild, VoxelModel } from '../worlds/voxel';
 
@@ -48,6 +49,8 @@ function addTrim(canvas: HTMLCanvasElement, hex: string) {
 export const VOXEL_TOWER_DIRS = 16;
 export const VOXEL_CREEP_DIRS = 8;
 const OUTLINE_INK: [number, number, number] = [20, 18, 22];
+/** Generated art is baked this share of its voxel model's height (models leave headroom). */
+const ART_FIT = 0.9;
 
 /**
  * Pixel sprite atlas. The sprite grids and palettes come from the active World
@@ -208,6 +211,12 @@ class PixelSpriteAtlas {
     if (!set) return null;
     const d = ((dir % VOXEL_TOWER_DIRS) + VOXEL_TOWER_DIRS) % VOXEL_TOWER_DIRS;
     const angle = (d * Math.PI * 2) / VOXEL_TOWER_DIRS;
+    const art = this.world().sprites.art?.towers?.[type];
+    if (art) {
+      const base = set.towers[type];
+      const scale = (base.scale ?? 1) * (elite ? (set.eliteScale ?? 1) : 1);
+      return this.bakeArtSprite(`a:t:${type}:${elite ? 'e' : ''}`, art, base, set.detail * scale, angle, false, elite);
+    }
     if (!elite) return this.bakeVoxel(`t:${type}:${element}:${d}`, `t:${type}`, set.towers[type], 0, angle, element);
     let build = this.eliteBuilds.get(type);
     if (!build) {
@@ -234,6 +243,9 @@ class PixelSpriteAtlas {
     const name = heroBuild ? `h:${hero}` : `c:${trait}`;
     const build = heroBuild ?? set.creeps[trait];
     const d = ((dir % VOXEL_CREEP_DIRS) + VOXEL_CREEP_DIRS) % VOXEL_CREEP_DIRS;
+    const angle = (d * Math.PI * 2) / VOXEL_CREEP_DIRS;
+    const art = (hero && this.world().sprites.art?.heroes?.[hero]) || this.world().sprites.art?.creeps?.[trait];
+    if (art) return this.bakeArtSprite(`a:${name}:${frame}`, art, build, set.detail * (build.scale ?? 1), angle, frame === 1, false);
     return this.bakeVoxel(`${name}:${d}:${frame}`, `${name}:${frame}`, build, frame, (d * Math.PI * 2) / VOXEL_CREEP_DIRS, 'kinetic');
   }
 
@@ -274,6 +286,33 @@ class PixelSpriteAtlas {
       muzzle: build.muzzle ? [build.muzzle[0] * detail, build.muzzle[1] * detail] : undefined,
     };
     this.voxelSprites.set(key, sprite);
+    return sprite;
+  }
+
+  /**
+   * Generated art in place of a voxel model: baked at the model's height, mirrored when
+   * the direction points left, with the model's muzzle. Two bakes per key (right, left).
+   */
+  private bakeArtSprite(
+    key: string,
+    art: SpriteArt,
+    build: VoxelBuild,
+    detail: number,
+    angle: number,
+    bob: boolean,
+    elite: boolean
+  ): VoxelSprite {
+    const mirror = Math.cos(angle) < -0.01;
+    const full = `${key}:${mirror ? 'l' : 'r'}`;
+    const cached = this.voxelSprites.get(full);
+    if (cached) return cached;
+    const baked = bakeArt(art, build.size[2] * detail * ART_FIT, { mirror, bob });
+    if (elite) addTrim(baked.canvas, this.world().sprites.elite.trim);
+    const sprite: VoxelSprite = {
+      ...baked,
+      muzzle: build.muzzle ? [build.muzzle[0] * detail, build.muzzle[1] * detail] : undefined,
+    };
+    this.voxelSprites.set(full, sprite);
     return sprite;
   }
 

@@ -9,7 +9,9 @@
  * Originality: folk toy archetypes and house mice only, no names or designs from any film,
  * game or toy line.
  */
+import type { SpriteArt } from '~/game/worlds/art';
 import { lightsOut } from '~/game/worlds/lightsOut';
+import { ART } from './art';
 import { lightsOutVoxels } from '~/game/worlds/lightsOutVoxels';
 import type { PaletteMap, SpriteGrid } from '~/game/worlds/types';
 import type { VoxelBuild, VoxelSculptor } from '~/game/worlds/voxel';
@@ -25,6 +27,8 @@ export interface Character {
    * 'C' is the paint colour each game fills in (an element, a team).
    */
   model: VoxelBuild;
+  /** Generated art (app/lore/art.ts); where set, Hallway Siege draws it instead of the model. */
+  art?: SpriteArt;
 }
 
 /** The voxel materials every house model uses. */
@@ -382,6 +386,7 @@ export const TOYS = {
   },
   clockworkCorporal: {
     name: 'Clockwork Corporal',
+    art: ART.clockworkCorporal,
     about: 'A wind-up green plastic rifleman on a round base. First in, last to stop.',
     frames: [lo.turrets.repeater],
     palette: { ...lo.turretPalette, C: '#6E8B3D', L: '#A3BC62', D: '#465C25' },
@@ -389,6 +394,7 @@ export const TOYS = {
   },
   longneck: {
     name: 'Longneck',
+    art: ART.longneck,
     about: 'A blue plastic dinosaur that spits cherry stones further than any toy can reach.',
     frames: [LONGNECK],
     palette: { o: INK, B: '#3E7CC0', L: '#8EC0F0', D: '#24507F', E: INK },
@@ -396,6 +402,7 @@ export const TOYS = {
   },
   tipperTruck: {
     name: 'Tipper Truck',
+    art: ART.marbleTipper,
     about: 'A toy dump truck. Slow, heavy, and it backs into anything in its way.',
     frames: [TIPPER_TRUCK],
     model: vt.cannon,
@@ -403,6 +410,7 @@ export const TOYS = {
   },
   hummingTop: {
     name: 'Humming Top',
+    art: ART.hummingTop,
     about: 'A striped spinning top. Its hum hits every mouse that comes too close.',
     frames: [HUMMING_TOP],
     model: vt.pulse,
@@ -410,6 +418,7 @@ export const TOYS = {
   },
   bigRex: {
     name: 'Big Rex',
+    art: ART.bigRex,
     about: 'A big plastic T-Rex. Slow, loud, and it bites everything near what it bites.',
     frames: [LONGNECK],
     palette: { o: INK, B: '#4F8A3A', L: '#9BC97A', D: '#2F5A22', E: INK },
@@ -417,6 +426,7 @@ export const TOYS = {
   },
   tinTitan: {
     name: 'Tin Titan',
+    art: ART.tinTitan,
     about: 'A wind-up toy mech. It lobs big shots from far away and wobbles when it walks.',
     frames: [TIPPER_TRUCK],
     palette: { o: INK, Y: '#C9CFD8', L: '#F4F6F9', R: '#5FB0E8', D: '#2F6FA0', W: '#F2C230', K: '#2A2A30', k: '#8B8B95' },
@@ -438,6 +448,7 @@ const mouse = (body: string, light: string, dark: string, extra: PaletteMap = {}
 export const CLAN = {
   scamp: {
     name: 'Scamp',
+    art: ART.scamp,
     about: 'A brown house mouse. There is always one more.',
     frames: [...lo.creeps.normal],
     palette: lo.creepPalettes.normal,
@@ -445,6 +456,7 @@ export const CLAN = {
   },
   spitballer: {
     name: 'Spitballer',
+    art: ART.spitballer,
     about: 'A mouse with a drinking straw and a cheek full of chewed paper.',
     frames: SPITBALLER,
     model: SPITBALLER_MODEL,
@@ -452,6 +464,7 @@ export const CLAN = {
   },
   gnawer: {
     name: 'Gnawer',
+    art: ART.gnawer,
     about: 'A big grey cellar rat. Chews through wood, plastic and patience.',
     frames: lo.creeps.boss.map(uncrowned),
     palette: lo.creepPalettes.boss,
@@ -459,6 +472,7 @@ export const CLAN = {
   },
   cellarKing: {
     name: 'Cellar King',
+    art: ART.cellarKing,
     about: 'The biggest rat in the walls, in a bottle-cap crown. Old Gnawbone was one.',
     frames: lo.creeps.boss,
     palette: lo.creepPalettes.boss,
@@ -466,6 +480,7 @@ export const CLAN = {
   },
   paperPilot: {
     name: 'Paper Pilot',
+    art: ART.paperPilot,
     about: 'A mouse in brass goggles on a folded paper plane, dropping crumb bombs.',
     frames: lo.creeps.flier,
     palette: lo.creepPalettes.flier,
@@ -473,6 +488,7 @@ export const CLAN = {
   },
   sprungTrap: {
     name: 'Sprung Trap',
+    art: ART.sprungTrap,
     about: 'A mousetrap the mice stole and turned around. It snaps at toys now.',
     frames: [SPRUNG_TRAP],
     model: SPRUNG_TRAP_MODEL,

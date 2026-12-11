@@ -1,3 +1,4 @@
+import { ART } from '../../lore/art';
 import { lightsOutVoxels } from './lightsOutVoxels';
 import type { PaletteMap, SpriteGrid, WorldDefinition, WorldSprites } from './types';
 import {
@@ -46,6 +47,26 @@ const sprites: WorldSprites = {
   creepFacing: 'side',
   turretView: 'face',
   voxels: lightsOutVoxels,
+  // Generated art (scripts/sprites) drawn in place of the voxel models; same toys and mice.
+  art: {
+    towers: {
+      repeater: ART.clockworkCorporal,
+      cannon: ART.marbleTipper,
+      pulse: ART.hummingTop,
+      sniper: ART.longneck,
+      harpoon: ART.tinDartbot,
+    },
+    creeps: {
+      normal: ART.scamp,
+      swarm: ART.nibbler,
+      armored: ART.capshield,
+      swift: ART.scurrier,
+      regen: ART.sugarlump,
+      boss: ART.cellarKing,
+      flier: ART.paperPilot,
+    },
+    heroes: { vanguard: ART.herald, warden: ART.mendwife },
+  },
   elements: {
     kinetic: { c: '#C9A27E', l: '#EBD3B5', d: '#8A6544' },
     yellow: { c: '#F5B82E', l: '#FDE68A', d: '#B7791F' },

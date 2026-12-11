@@ -4,6 +4,7 @@
  * drawImage, so this stays smooth on old computers.
  */
 import { HOUSE_MATERIALS, type Character } from '~/lore/house';
+import { bakeArt } from '~/game/worlds/art';
 import { bakeVoxelSprite, sculptModel, tonesFrom, type MaterialMap, type VoxelModel } from '~/game/worlds/voxel';
 import type { TeamId } from './rules';
 
@@ -22,6 +23,8 @@ export interface ModelSprite {
 }
 
 const OUTLINE: [number, number, number] = [20, 18, 22];
+/** Generated art is baked this share of its voxel model's height (models leave headroom). */
+const ART_FIT = 0.9;
 
 /** Paint colour ('C') per team: toy blue and mouse rust. */
 const TEAM_PAINT: Record<TeamId, MaterialMap> = {
@@ -43,6 +46,18 @@ export function modelSprite(ch: Character, team: TeamId, dir: number, frame: 0 |
   if (hit) return hit;
   const build = ch.model;
   const detail = MODEL_DETAIL * (build.scale ?? 1);
+  if (ch.art) {
+    // Generated art faces left or right only, and bobs for its second walk frame.
+    const mirror = Math.cos((dir * Math.PI * 2) / MODEL_DIRS) < -0.01;
+    const artKey = `${ch.name}:art:${mirror}:${frame}`;
+    let art = sprites.get(artKey);
+    if (!art) {
+      art = bakeArt(ch.art, build.size[2] * detail * ART_FIT, { mirror, bob: frame === 1 });
+      sprites.set(artKey, art);
+    }
+    sprites.set(key, art);
+    return art;
+  }
   const modelKey = `${ch.name}:${frame}`;
   let model = models.get(modelKey);
   if (!model) {

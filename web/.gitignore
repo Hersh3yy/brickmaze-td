@@ -12,3 +12,6 @@ dist
 
 # Balance runs write their latest report here
 balance/last-report.txt
+
+# Sprite pipeline raw images (large, not committed; only app/lore/art.ts is)
+scripts/sprites/raw/
