@@ -1,8 +1,8 @@
 /**
- * Marble Dash rules. Plain ids and numbers only: no names, art or flavour. Those live in
+ * Ball Dash rules. Plain ids and numbers only: no names, art or flavour. Those live in
  * the theme layer (`theme.ts`).
  *
- * The board is a side view, BOARD_W x BOARD_H board pixels, y pointing down. The marble
+ * The board is a side view, BOARD_W x BOARD_H board pixels, y pointing down. The ball
  * stays at HERO_X on screen and the hallway scrolls past it. Distances are board pixels,
  * time is seconds. PX_PER_METRE turns pixels into the metres the player reads.
  */
@@ -12,14 +12,14 @@ export const BOARD_W = 480;
 export const BOARD_H = 270;
 export const PX_PER_METRE = 10;
 
-/** Top of the floorboards: the marble rolls with its bottom on this line. */
+/** Top of the floorboards: the ball rolls with its bottom on this line. */
 export const FLOOR_Y = 238;
-/** The highest the marble can go; it stops there instead of leaving the screen. */
+/** The highest the ball can go; it stops there instead of leaving the screen. */
 export const CEILING_Y = 14;
-/** Where the marble sits on screen, from the left edge. */
+/** Where the ball sits on screen, from the left edge. */
 export const HERO_X = 110;
 
-export const MARBLE = {
+export const BALL = {
   /** Hit radius. The sprite is a little bigger, so near misses look like misses. */
   radius: 10,
   gravity: 1100,
@@ -30,9 +30,15 @@ export const MARBLE = {
 };
 
 /**
+ * The rider standing on the ball: a hit box on top of the ball, centred on it. A little
+ * smaller than the sprite, like the ball's.
+ */
+export const RIDER = { w: 10, h: 20 };
+
+/**
  * Forward speed is the pace plus the roll.
  * - The pace rises with distance, from `start` to `top` over `rampMetres`.
- * - The roll builds up while the marble is on the floor and fades in the air.
+ * - The roll builds up while the ball is on the floor and fades in the air.
  */
 export const SPEED = {
   start: 140,
@@ -66,7 +72,7 @@ export type CrashCause = Exclude<ObstacleKind, 'scamp' | 'gate'> | GateStyle;
 /**
  * Hit boxes of the things in the hallway, in board pixels. Floor things stand on the
  * floor; a pilot's box is centred on its lane. `speed` is how fast it moves towards the
- * marble once awake (see COURSE.wake).
+ * ball once awake (see COURSE.wake).
  */
 export const THINGS: Record<Exclude<ObstacleKind, 'gate'>, { w: number; h: number; speed: number }> = {
   scamp: { w: 22, h: 16, speed: 20 },
@@ -75,8 +81,8 @@ export const THINGS: Record<Exclude<ObstacleKind, 'gate'>, { w: number; h: numbe
   pilot: { w: 24, h: 10, speed: 60 },
 };
 
-/** Paper Pilot lanes: centre heights above the floor. The low lane clears a rolling marble. */
-export const PILOT_LANES = [34, 82, 132];
+/** Paper Pilot lanes: centre heights above the floor. The low lane clears the rider on a rolling ball. */
+export const PILOT_LANES = [52, 100, 148];
 /** How far a pilot bobs up and down. */
 export const PILOT_BOB = 4;
 
@@ -88,9 +94,9 @@ export const PILOT_BOB = 4;
  * `centre` is the gap's middle as height above the floor (table: the gap's height).
  */
 export const GATES: Record<GateStyle, { width: [number, number]; centre: [number, number] }> = {
-  table: { width: [70, 96], centre: [44, 50] },
-  chair: { width: [34, 44], centre: [70, 96] },
-  radiator: { width: [46, 56], centre: [112, 140] },
+  table: { width: [70, 96], centre: [52, 58] },
+  chair: { width: [34, 44], centre: [80, 106] },
+  radiator: { width: [46, 56], centre: [122, 150] },
 };
 
 /**
@@ -102,16 +108,16 @@ export const COURSE = {
   warmup: 420,
   /** Hardest spacing and smallest gaps from here on. */
   rampMetres: 1500,
-  /** The course is laid out this far ahead of the marble. */
+  /** The course is laid out this far ahead of the ball. */
   lookahead: BOARD_W + 240,
-  /** Moving things stand still until the marble is this close. */
+  /** Moving things stand still until the ball is this close. */
   wake: 300,
   /** Clear floor after each kind of thing, at the very least. */
   spacingAfter: { scamp: 150, gnawer: 170, trap: 170, pilot: 170, gate: 250 } as Record<ObstacleKind, number>,
   /** Random extra spacing on top: easy at the start, hard at rampMetres. */
   extra: { easy: 260, hard: 80 },
   /** Gap height of chair and radiator gates. */
-  gap: { easy: 104, hard: 84 },
+  gap: { easy: 120, hard: 100 },
   /** Space between Scamps in one line. */
   scampStep: 36,
   /** Gates and pilots only show up after this many metres. */

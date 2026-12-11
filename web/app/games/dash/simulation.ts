@@ -1,5 +1,5 @@
 /**
- * Marble Dash simulation: pure, headless and deterministic. No DOM, no Vue, no Math.random.
+ * Ball Dash simulation: pure, headless and deterministic. No DOM, no Vue, no Math.random.
  *
  * One run is one plain object. The only randomness is the course, drawn from a seeded
  * generator whose state lives inside the run, so the same seed and the same presses at the
@@ -12,7 +12,8 @@ import {
   COURSE,
   FLOOR_Y,
   HERO_X,
-  MARBLE,
+  BALL,
+  RIDER,
   PILOT_BOB,
   SCORE,
   SPEED,
@@ -44,13 +45,13 @@ export interface Obstacle {
   y: number;
   w: number;
   h: number;
-  /** Towards the marble, once awake. */
+  /** Towards the ball, once awake. */
   speed: number;
   awake: boolean;
   /** Where in its bob a pilot starts, 0 to 1. */
   phase: number;
   gate?: Gate;
-  /** Set when the marble touches a Scamp: bowled over, or spooked by a bounce. */
+  /** Set when the ball touches a Scamp: bowled over, or spooked by a bounce. */
   hit: { how: 'bowled' | 'spooked'; at: number } | null;
 }
 
@@ -70,9 +71,9 @@ export interface RunState {
   /** Keep the pace at its top from the start (tests and practice). */
   topSpeed: boolean;
 
-  /** Distance rolled, in course x. The marble is always at this x. */
+  /** Distance rolled, in course x. The ball is always at this x. */
   x: number;
-  /** Middle of the marble, board y. */
+  /** Middle of the ball, board y. */
   y: number;
   vy: number;
   grounded: boolean;
@@ -118,7 +119,7 @@ export function createRun(opts: { seed: number; topSpeed?: boolean; empty?: bool
     time: 0,
     topSpeed: opts.topSpeed ?? false,
     x: 0,
-    y: FLOOR_Y - MARBLE.radius,
+    y: FLOOR_Y - BALL.radius,
     vy: 0,
     grounded: true,
     roll: 0,
@@ -157,7 +158,7 @@ export function speedOf(state: RunState): number {
   return state.pace + state.roll;
 }
 
-/** Fast enough to bowl a Scamp over, if the marble were on the floor. */
+/** Fast enough to bowl a Scamp over, if the ball were on the floor. */
 export function canBowl(state: RunState): boolean {
   return state.roll >= BOWL_ROLL;
 }
@@ -193,6 +194,20 @@ function touches(cx: number, cy: number, r: number, b: Box): boolean {
   return dx * dx + dy * dy < r * r;
 }
 
+/** The rider's hit box, standing on top of the ball. */
+export function riderBox(state: RunState): Box {
+  return { x: state.x - RIDER.w / 2, y: state.y - BALL.radius - RIDER.h, w: RIDER.w, h: RIDER.h };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Does the ball or its rider touch this box? */
+function hits(state: RunState, b: Box): boolean {
+  return touches(state.x, state.y, BALL.radius, b) || overlaps(riderBox(state), b);
+}
+
 function bowl(state: RunState, o: Obstacle) {
   state.combo = state.comboLeft > 0 ? state.combo + 1 : 1;
   state.comboLeft = SCORE.comboTime;
@@ -224,24 +239,24 @@ function crash(state: RunState, cause: CrashCause) {
 export function step(state: RunState): void {
   if (state.crash) return;
   const dt = TICK;
-  const r = MARBLE.radius;
+  const r = BALL.radius;
   state.tick++;
   state.time = state.tick * TICK;
   state.pace = state.topSpeed ? SPEED.top : paceAt(state.x);
 
   if (state.hopQueued) {
     state.hopQueued = false;
-    state.vy = -MARBLE.hop;
+    state.vy = -BALL.hop;
     state.grounded = false;
     state.hops++;
     state.events.push({ kind: 'hop' });
   }
 
   if (!state.grounded) {
-    state.vy = Math.min(MARBLE.maxFall, state.vy + MARBLE.gravity * dt);
+    state.vy = Math.min(BALL.maxFall, state.vy + BALL.gravity * dt);
     state.y += state.vy * dt;
-    if (state.y - r < CEILING_Y) {
-      state.y = CEILING_Y + r;
+    if (state.y - r - RIDER.h < CEILING_Y) {
+      state.y = CEILING_Y + r + RIDER.h;
       state.vy = Math.max(0, state.vy);
     }
     if (state.y + r >= FLOOR_Y) {
@@ -276,7 +291,7 @@ export function step(state: RunState): void {
   for (const o of state.obstacles) {
     if (o.hit) continue;
     if (o.x > state.x + r || o.x + o.w < state.x - r) continue;
-    if (!boxesOf(o, state.time).some((b) => touches(state.x, state.y, r, b))) continue;
+    if (!boxesOf(o, state.time).some((b) => hits(state, b))) continue;
     if (o.kind === 'scamp') {
       if (state.grounded && state.roll >= BOWL_ROLL) bowl(state, o);
       else bounce(state, o);

@@ -48,10 +48,10 @@ const GAMES = [
   },
   {
     to: '/dash',
-    title: 'Marble Dash',
-    text: 'Roll Glassie the marble down the dark hallway. Bowl over Scamps, hop the rats and traps, and slip through the gaps in the furniture.',
+    title: 'Ball Dash',
+    text: 'Ride a basketball down the dark hallway with the Ball Corporal. Bowl over Scamps, hop the rats and traps, and slip through the gaps in the furniture.',
     tags: 'Endless runner · one button',
-    cast: [icon(TOYS.glassie, 0), icon(CLAN.scamp, 1), icon(CLAN.paperPilot, 1)],
+    cast: [icon(TOYS.ballCorporal, 0), icon(CLAN.scamp, 1), icon(CLAN.paperPilot, 1)],
   },
 ];
 </script>

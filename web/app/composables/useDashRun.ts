@@ -1,4 +1,4 @@
-// Marble Dash run controller: owns one run, runs the fixed-step loop, turns taps, clicks
+// Ball Dash run controller: owns one run, runs the fixed-step loop, turns taps, clicks
 // and Space into hops, and shares a few numbers with the UI.
 //
 // Performance note (same rule as the other toy games): the run state is a plain object,
@@ -130,7 +130,7 @@ export function useDashRun(playerName: () => string) {
     rafId = requestAnimationFrame(frame);
   }
 
-  /** A fresh hallway; the marble waits for the first press. */
+  /** A fresh hallway; the ball waits for the first press. */
   function reset(seed = (Date.now() >>> 0) ^ 0xd45e) {
     state = createRun({ seed });
     prevX = state.x;

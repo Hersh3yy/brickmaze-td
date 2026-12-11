@@ -1,4 +1,4 @@
-// Marble Dash's saved record: the best run per player name, in this browser. A run lasts a
+// Ball Dash's saved record: the best run per player name, in this browser. A run lasts a
 // minute or two, so a run in progress is not saved; closing the tab ends it.
 
 import { defineRecord, isNumber, isObject } from '~/storage/record';

@@ -1,8 +1,10 @@
-# Marble Dash: design note
+# Ball Dash: design note
 
-Working title: **Marble Dash**. Other ideas: *Glassie Rolls*, *Lights Out Run*, *The Long Hallway*, *Skirting Board Sprint*. Hiren picks the real one.
+Working title: **Ball Dash** (it started as Marble Dash; Hiren said on 11 Dec that the name can be anything for now). Other ideas: *Lights Out Run*, *The Long Hallway*, *Skirting Board Sprint*.
 
-**Status (11 Dec 2026):** a first playable version is on the `marble-dash` branch, which is not pushed. Run `npm run dev -- --port 3220` in `web/` and open `/dash`.
+**11 Dec 2026, hero change:** Hiren asked for a toy soldier on top of a basketball instead of a glass marble. The hero is now the **Ball Corporal**, a Clockwork Corporal (the house's green army man) standing on a toy basketball. The rider has his own hit box on top of the ball, so he is part of what can crash. To keep the course as fair as before, the gaps grew by his height: Paper Pilot lanes moved up, the table gap and the chair and radiator gaps are 8 to 16 px bigger. The 2,000 m autopilot still gets through every seed. Below, "the marble" means the ball with its rider.
+
+**Status (11 Dec 2026):** the game is live at some-td.netlify.app/dash. Run `npm run dev -- --port 3220` in `web/` and open `/dash`.
 
 ## What was borrowed
 
@@ -15,7 +17,7 @@ No names, characters, art, sounds or levels come from any other game. The hero i
 
 ## The world
 
-The same house, the same night. The lights are out, and a glass marble called **Glassie** rolls down the long hallway: past the doors, under the moonlit window, past the picture of a hill and the clock that says it is very late. The Wainscot Clan is out on the floor.
+The same house, the same night. The lights are out, and the **Ball Corporal** rides his basketball down the long hallway: past the doors, under the moonlit window, past the picture of a hill and the clock that says it is very late. The Wainscot Clan is out on the floor.
 
 ## Controls
 
@@ -51,7 +53,7 @@ The course is laid out one beat at a time (a line of up to three Scamps, a rat, 
 - every beat is followed by clear floor, measured for top speed: 150 to 250 px plus a random extra that shrinks from 260 to 80 px as the course gets harder;
 - something that walks towards the marble is placed further out by as far as it can walk, so it never eats into that spacing;
 - a gate after a gate gets extra room for the climb or drop between the two gaps;
-- gates come in after 60 m and Paper Pilots after 150 m. The gaps shrink from 104 to 84 px by 1,500 m (the marble is 20 px across, a hop rises about 50 px).
+- gates come in after 60 m and Paper Pilots after 150 m. The gaps shrink from 120 to 100 px by 1,500 m (the ball is 20 px across and the rider adds 20 px on top, a hop rises about 50 px).
 
 `tests/dash.test.ts` holds an autopilot that never misses: it tries "hop" and "no hop" every 3 ticks and backs up when a choice ends the run. It plays 2,000 m at top speed on six seeds and 800 m at the normal pace on three more. While tuning, 60 seeds were checked for 3,000 m at top speed and 1,500 m at the normal pace, and all of them got through.
 
@@ -81,14 +83,15 @@ The same choices as the other toy games: Nuxt 4, client only, Canvas2D, a pure h
 | `app/games/dash/theme.ts` | Names, the cast and every line of text |
 | `app/games/dash/renderer.ts` | Side-view canvas renderer: baked wall and floor, pixel sprites, furniture, effects |
 | `app/games/dash/saves.ts` | Best run per player |
-| `app/lore/house.ts` | Glassie joins the toys there: four roll frames, the swirl turning a quarter each frame |
+| `app/lore/house.ts` | The Ball Corporal joins the toys there: four roll frames, the seams turning a quarter each frame and the rider stepping in place |
 | `app/composables/useDashRun.ts` | Frame loop, input, sounds, Umami events, the numbers the UI shows |
 | `app/pages/dash.vue` | Start screen, the run and the end card |
 | `tests/dash.test.ts` | Hop, gravity, bowling, crashes, gates, replay, the 2,000 m autopilot, best scores |
 
 ## Open questions for Hiren
 
-- The name.
+- The name ("whatever for now").
+- Is the rider readable at this size, or should the sprite be bigger? A second session is looking at AI-made sprites for the whole house.
 - Is 1,200 m the right ramp? At top speed something comes up about every 0.7 s.
 - Should a bounce off a Scamp cost more than the roll and the combo?
 - The chair gate has books under it, because a toy-scale chair leg would block the whole floor. Is that readable?
@@ -98,5 +101,5 @@ The same choices as the other toy games: Nuxt 4, client only, Canvas2D, a pure h
 - an online high-score table once the scores server exists
 - a ghost of your best run rolling alongside
 - a self-playing run behind the start screen, using the test's autopilot
-- other marbles to unlock with distance
+- other rides to unlock with distance (a toy car, a skateboard)
 - the Cellar King as a rare big obstacle you can only hop with a full flap

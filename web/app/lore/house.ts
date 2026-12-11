@@ -260,11 +260,12 @@ const TIN_TITAN_MODEL: VoxelBuild = {
 };
 
 /**
- * Glassie: a glass marble with a red and yellow swirl inside (our own design). The round
- * body, its shading and the glint never move; only the swirl turns. A quarter turn of a
- * square grid maps whole pixels onto whole pixels, so the four roll frames stay crisp.
+ * Ball Corporal: a Clockwork Corporal balancing on a toy basketball (our own design). The
+ * ball rolls; the rider stays upright and steps in place to keep his balance. A quarter
+ * turn of a square grid maps whole pixels onto whole pixels, so the ball's seams turn
+ * crisply in four frames. The rider's feet stand on the ball's top outline.
  */
-const MARBLE_BODY: SpriteGrid = [
+const BALL_BODY: SpriteGrid = [
   '....oooo....',
   '..ooBBBBoo..',
   '.oBBBBBBBBo.',
@@ -278,55 +279,106 @@ const MARBLE_BODY: SpriteGrid = [
   '..ooDDDDoo..',
   '....oooo....',
 ];
-/** The swirl, as [x, y, colour] cells inside the marble. */
-const MARBLE_SWIRL: [number, number, string][] = [
-  [3, 3, 'R'], [4, 3, 'R'], [3, 4, 'R'], [3, 5, 'R'], [4, 6, 'R'], [5, 6, 'R'], [6, 5, 'R'],
-  [7, 5, 'Y'], [8, 6, 'Y'], [8, 7, 'Y'], [7, 8, 'Y'], [6, 8, 'Y'], [5, 7, 'Y'],
+/** The seams: a curve on one side and a line a little off the middle, so every quarter turn looks different. */
+const BALL_SEAMS: [number, number][] = [
+  [4, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [4, 9],
+  [1, 6], [2, 6], [4, 6], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6], [10, 6],
 ];
-const MARBLE_GLINT: [number, number, string][] = [
-  [3, 2, 'W'], [2, 3, 'W'], [3, 3, 'L'], [4, 2, 'L'],
+const BALL_GLINT: [number, number, string][] = [
+  [7, 2, 'L'], [8, 2, 'L'], [8, 3, 'L'],
 ];
+/** The rider, facing right: arms out for balance, legs apart (0) or together (1). */
+const RIDER: [SpriteGrid, SpriteGrid] = [
+  [
+    '...oooo...',
+    '..ogggGo..',
+    '.ooHHHHoo.',
+    '...oGgGo..',
+    'oooGGGGooo',
+    'oggGGGGGHo',
+    'oooGGGGooo',
+    '..KoHHHo..',
+    '...oGoGo..',
+    '..oGo.oGo.',
+    '..ooo.ooo.',
+  ],
+  [
+    '...oooo...',
+    '..ogggGo..',
+    '.ooHHHHoo.',
+    '...oGgGo..',
+    'oooGGGGooo',
+    'oggGGGGGHo',
+    'oooGGGGooo',
+    '..KoHHHo..',
+    '...oGGGo..',
+    '...oGGGo..',
+    '...ooooo..',
+  ],
+];
+/** Rows of the rider above the ball; his last row (the feet) sits on the ball's top row. */
+export const RIDER_ROWS = RIDER[0].length - 1;
 
-function marbleFrame(quarterTurns: number): SpriteGrid {
-  const rows = MARBLE_BODY.map((r) => r.split(''));
-  for (const [x0, y0, c] of MARBLE_SWIRL) {
+function ballFrame(quarterTurns: number): SpriteGrid {
+  const rows = BALL_BODY.map((r) => r.split(''));
+  for (const [x0, y0] of BALL_SEAMS) {
     let x = x0;
     let y = y0;
     for (let i = 0; i < quarterTurns; i++) [x, y] = [11 - y, x];
-    if (rows[y]![x] === 'B' || rows[y]![x] === 'D') rows[y]![x] = c;
+    if (rows[y]![x] === 'B' || rows[y]![x] === 'D') rows[y]![x] = 'S';
   }
-  for (const [x, y, c] of MARBLE_GLINT) rows[y]![x] = c;
-  return rows.map((r) => r.join(''));
+  for (const [x, y, c] of BALL_GLINT) if (rows[y]![x] === 'B') rows[y]![x] = c;
+  const rider = RIDER[quarterTurns % 2]!;
+  const pad = (row: string) => `.${row}.`;
+  const top = rider.slice(0, RIDER_ROWS).map(pad);
+  const feet = pad(rider[RIDER_ROWS]!);
+  rows[0] = rows[0]!.map((c, i) => (feet[i] !== '.' ? feet[i]! : c));
+  return [...top, ...rows.map((r) => r.join(''))];
 }
 
-/** Glassie in 3D: a glass ball with the swirl showing through and a white glint. */
-const GLASSIE_MODEL: VoxelBuild = {
-  size: [10, 10, 8],
-  sculpt(s) {
+/** In 3D: an orange ball with dark seams and a green army man standing on top. */
+const BALL_CORPORAL_MODEL: VoxelBuild = {
+  size: [12, 12, 24],
+  sculpt(s, frame) {
     // The baker's camera looks down at the floor, which stretches height on screen; a ball a
     // little flatter than round comes out round.
     const SQ = 0.8;
-    s.ell(5, 5, 4.6 * SQ, 4.6, 4.6, 4.6 * SQ, 'I');
-    // Two swirl bands just under the glass, tilted different ways, so one shows from any side.
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2;
-      const c = Math.cos(a) * 4.3;
-      const n = Math.sin(a) * 4.3;
-      s.ell(5 + c, 5 + n * 0.5, (4.6 + n * 0.87) * SQ, 0.8, 0.8, 0.8, 'F');
-      s.ell(5 + n * 0.6, 5 + c, (4.6 - n * 0.8) * SQ, 0.7, 0.7, 0.7, 'Y');
+    const R = 5.4;
+    const cz = R * SQ;
+    s.ell(6, 6, cz, R, R, R * SQ, 'b');
+    // Seams: one ring round the middle and one over the top, just proud of the skin.
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      s.ell(6 + Math.cos(a) * R, 6 + Math.sin(a) * R, cz, 0.45, 0.45, 0.45, 'E');
+      s.ell(6 + Math.cos(a) * R, 6, cz + Math.sin(a) * R * SQ, 0.45, 0.45, 0.45, 'E');
     }
-    s.ell(4, 4, 7.6 * SQ, 1, 1, 0.8, 'X');
+    // The rider: legs, body, arms out, helmet. Built from the same parts as the army men.
+    const z = cz * 2 - 0.4;
+    const step = frame === 1 ? 0.6 : 0;
+    s.rod(6, 5 + step, z, 6, 5.4, z + 5, 1.1, 'G');
+    s.rod(6, 7 - step, z, 6, 6.6, z + 5, 1.1, 'G');
+    s.ell(6.1, 6, z + 7.4, 1.9, 2.8, 2.8, 'G');
+    s.box(4.4, 4.2, z + 5, 7.8, 7.8, z + 5.4, 'H');
+    s.rod(6, 3.6, z + 8.6, 6, 0.6, z + 8, 0.8, 'G');
+    s.rod(6, 8.4, z + 8.6, 6, 11.4, z + 8, 0.8, 'G');
+    s.ell(6.2, 6, z + 11.4, 1.5, 1.4, 1.6, 'G');
+    s.ell(6, 6, z + 12.9, 2.3, 2.4, 1.5, 'G');
+    s.cyl(6, 6, z + 12.2, z + 12.3, 2.9, 'H');
+    s.rod(3.8, 6, z + 8, 2.6, 6, z + 8.2, 0.5, 'K');
   },
 };
 
 /** Toys of the house: the Night Shift. */
 export const TOYS = {
-  glassie: {
-    name: 'Glassie',
-    about: 'A glass marble with a red and yellow swirl inside. It rolled out from under the sofa one night and never stopped.',
-    frames: [0, 1, 2, 3].map(marbleFrame),
-    palette: { o: INK, B: '#7FC6DC', L: '#D4F1F8', D: '#3F86A2', W: '#FFFFFF', R: '#D64545', Y: '#F2C230' },
-    model: GLASSIE_MODEL,
+  ballCorporal: {
+    name: 'Ball Corporal',
+    about: 'A Clockwork Corporal who found a toy basketball under the sofa and taught himself to ride it.',
+    frames: [0, 1, 2, 3].map(ballFrame),
+    palette: {
+      o: INK, B: '#E8772E', L: '#F6A764', D: '#B5531A', S: '#3A1E12',
+      G: '#6E8B3D', g: '#A3BC62', H: '#465C25', K: '#E2B93A',
+    },
+    model: BALL_CORPORAL_MODEL,
   },
   clockworkCorporal: {
     name: 'Clockwork Corporal',

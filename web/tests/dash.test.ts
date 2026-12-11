@@ -4,7 +4,8 @@ import { NAMESPACE } from '~/storage/record'
 import {
   BOWL_ROLL,
   FLOOR_Y,
-  MARBLE,
+  BALL,
+  RIDER,
   PILOT_LANES,
   PX_PER_METRE,
   SCORE,
@@ -16,7 +17,7 @@ import {
 import { addObstacle, createRun, press, score, step, type RunEvent, type RunState } from '~/games/dash/simulation'
 import { bestRecord, loadBest, recordRun } from '~/games/dash/saves'
 
-const R = MARBLE.radius
+const R = BALL.radius
 const REST_Y = FLOOR_Y - R
 
 /** Step a number of ticks and collect the events. */
@@ -30,7 +31,7 @@ function run(state: RunState, ticks: number): RunEvent[] {
   return events
 }
 
-/** Roll on the floor until the marble has its full roll. */
+/** Roll on the floor until the ball has its full roll. */
 function rollUp(state: RunState) {
   run(state, Math.ceil(SPEED.rollMax / SPEED.rollGain / TICK) + 1)
   expect(state.roll).toBe(SPEED.rollMax)
@@ -56,7 +57,8 @@ function autopilot(start: RunState, goalX: number, budget = 300_000): RunState |
   const nextGap = (s: RunState) => {
     const g = s.obstacles.find((o) => o.gate && o.x + o.w > s.x - R && o.x < s.x + 260)
     if (!g?.gate) return REST_Y
-    return g.gate.bottom >= FLOOR_Y ? REST_Y : (g.gate.top + g.gate.bottom) / 2
+    // Aim the whole toy at the gap: the ball's middle sits half the rider's height below it.
+    return g.gate.bottom >= FLOOR_Y ? REST_Y : (g.gate.top + g.gate.bottom) / 2 + RIDER.h / 2
   }
   const order = (s: RunState) => (s.y > nextGap(s) + 4 && s.vy > -120 ? [true, false] : [false, true])
   const stack: { s: RunState; options: boolean[] }[] = [{ s: structuredClone(start), options: order(start) }]
@@ -81,7 +83,7 @@ function autopilot(start: RunState, goalX: number, budget = 300_000): RunState |
   return null
 }
 
-describe('Marble Dash: gravity and the hop', () => {
+describe('Ball Dash: gravity and the hop', () => {
   it('rests on the floor and rolls forward, faster the longer it rolls', () => {
     const s = quietRun()
     run(s, 60)
@@ -91,7 +93,7 @@ describe('Marble Dash: gravity and the hop', () => {
     expect(s.x).toBeGreaterThan(SPEED.start * 1)
   })
 
-  it('a hop kicks the marble up, gravity brings it back to the floor', () => {
+  it('a hop bounces the ball up, gravity brings it back to the floor', () => {
     const s = quietRun()
     press(s)
     const events = run(s, 1)
@@ -105,12 +107,12 @@ describe('Marble Dash: gravity and the hop', () => {
       ticks++
     }
     // Peak height v^2 / 2g, give or take the fixed step.
-    const peak = MARBLE.hop ** 2 / (2 * MARBLE.gravity)
+    const peak = BALL.hop ** 2 / (2 * BALL.gravity)
     expect(REST_Y - highest).toBeGreaterThan(peak - 4)
     expect(REST_Y - highest).toBeLessThanOrEqual(peak)
     expect(s.y).toBe(REST_Y)
     // Up and down takes about 2v / g.
-    expect(ticks * TICK).toBeCloseTo((2 * MARBLE.hop) / MARBLE.gravity, 1)
+    expect(ticks * TICK).toBeCloseTo((2 * BALL.hop) / BALL.gravity, 1)
   })
 
   it('a hop in the air sets the upward speed again instead of adding to it', () => {
@@ -119,7 +121,7 @@ describe('Marble Dash: gravity and the hop', () => {
     run(s, 1)
     press(s)
     run(s, 1)
-    expect(s.vy).toBeCloseTo(-MARBLE.hop + MARBLE.gravity * TICK)
+    expect(s.vy).toBeCloseTo(-BALL.hop + BALL.gravity * TICK)
     expect(s.hops).toBe(2)
   })
 
@@ -146,7 +148,7 @@ describe('Marble Dash: gravity and the hop', () => {
   })
 })
 
-describe('Marble Dash: what the marble runs into', () => {
+describe('Ball Dash: what the ball runs into', () => {
   it('rolling fast into a Scamp bowls it over for points', () => {
     const s = quietRun()
     rollUp(s)
@@ -167,7 +169,7 @@ describe('Marble Dash: what the marble runs into', () => {
     expect(s.points).toBe(comboPoints(1) + comboPoints(2) + comboPoints(3))
   })
 
-  it('a slow marble bounces off a Scamp: no points, no roll, but the run goes on', () => {
+  it('a slow ball bounces off a Scamp: no points, no roll, but the run goes on', () => {
     const s = quietRun()
     run(s, 10)
     expect(s.roll).toBeLessThan(BOWL_ROLL)
@@ -203,7 +205,7 @@ describe('Marble Dash: what the marble runs into', () => {
     expect(s.crash).toBeNull()
   })
 
-  it('a rolling marble passes under a low Paper Pilot, but a hop into it ends the run', () => {
+  it('a rolling ball and its rider pass under a low Paper Pilot, but a hop into it ends the run', () => {
     const under = quietRun()
     addObstacle(under, 'pilot', under.x + 120, { lane: PILOT_LANES[0] })
     run(under, 120)
@@ -222,6 +224,13 @@ describe('Marble Dash: what the marble runs into', () => {
     gate(s, 'table', s.x + 80, FLOOR_Y - 46, FLOOR_Y, 90)
     run(s, 120)
     expect(s.crash).toBeNull()
+  })
+
+  it('the rider counts too: a cloth low enough to clear the ball still catches his helmet', () => {
+    const s = quietRun()
+    gate(s, 'table', s.x + 80, FLOOR_Y - 2 * R - RIDER.h / 2, FLOOR_Y, 90)
+    run(s, 120)
+    expect(s.crash?.cause).toBe('table')
   })
 
   it('hops into the cloth above that gap and ends the run', () => {
@@ -249,7 +258,7 @@ describe('Marble Dash: what the marble runs into', () => {
   })
 })
 
-describe('Marble Dash: the course', () => {
+describe('Ball Dash: the course', () => {
   /** Hop every `every` ticks, for a fixed number of ticks. */
   function scripted(seed: number, every: number, ticks: number) {
     const s = createRun({ seed })
@@ -308,7 +317,7 @@ describe('Marble Dash: the course', () => {
   })
 })
 
-describe('Marble Dash: best scores', () => {
+describe('Ball Dash: best scores', () => {
   let store: MemoryStore
   beforeEach(() => {
     store = new MemoryStore()

@@ -1,15 +1,15 @@
 /**
- * Marble Dash renderer: draws a RunState on a 2D canvas, as a side view of the hallway at
+ * Ball Dash renderer: draws a RunState on a 2D canvas, as a side view of the hallway at
  * night. Reads the state, never changes it.
  *
  * - The wall (doors, a moonlit window, a picture, a clock) is baked once into a long tile
  *   and scrolls slower than the floor, so the hallway has depth.
- * - The floorboards are baked once into a short tile that scrolls with the marble.
- * - The mice and the marble are the house's pixel grids, baked once per frame and facing,
+ * - The floorboards are baked once into a short tile that scrolls with the ball.
+ * - The mice and the ball are the house's pixel grids, baked once per frame and facing,
  *   then drawn at whole canvas pixels with smoothing off, so they stay crisp.
  * - Furniture is drawn in code from a few flat colours with the house's INK outline.
  */
-import { INK, type Character } from '~/lore/house';
+import { INK, RIDER_ROWS, type Character } from '~/lore/house';
 import { BOARD_H, BOARD_W, BOWL_ROLL, FLOOR_Y, HERO_X, type ObstacleKind } from './rules';
 import { pilotY, type Obstacle, type RunEvent, type RunState } from './simulation';
 import { HERO, THINGS } from './theme';
@@ -162,7 +162,7 @@ export class DashRenderer {
   }
 
   /**
-   * Draw the run. `view` is the marble's position between the last two ticks, so the
+   * Draw the run. `view` is the ball's position between the last two ticks, so the
    * hallway scrolls smoothly on screens faster than the 60 Hz simulation.
    */
   draw(state: RunState, view: { x: number; y: number }) {
@@ -173,7 +173,7 @@ export class DashRenderer {
     this.floor ??= this.bakeFloor();
     this.shade ??= this.bakeShade();
 
-    // The swirl turns with the distance rolled: a quarter turn per quarter of the rim.
+    // The seams turn with the distance rolled: a quarter turn per quarter of the rim.
     this.spin += Math.max(0, view.x - this.lastX) / 12;
     this.lastX = view.x;
 
@@ -190,7 +190,7 @@ export class DashRenderer {
     ctx.drawImage(this.wall, wallOff + sx * RES, sy * RES);
     ctx.drawImage(this.wall, wallOff + WALL_TILE * RES + sx * RES, sy * RES);
 
-    // Floor, with the marble.
+    // Floor, with the ball.
     const floorOff = -Math.round((view.x % FLOOR_TILE) * RES);
     for (let i = 0; i < 4; i++) ctx.drawImage(this.floor, floorOff + i * FLOOR_TILE * RES + sx * RES, FLOOR_TOP * RES + sy * RES);
 
@@ -200,7 +200,7 @@ export class DashRenderer {
     for (const o of state.obstacles) if (o.gate) this.drawGate(o, toScreen(o.x));
     for (const o of state.obstacles) if (!o.gate && o.kind !== 'pilot') this.drawThing(state, o, toScreen(o.x));
     this.drawPuffs(now, toScreen);
-    this.drawMarble(state, view.y);
+    this.drawHero(state, view.y);
     for (const o of state.obstacles) if (o.kind === 'pilot') this.drawThing(state, o, toScreen(o.x));
     this.drawPops(now, toScreen);
 
@@ -215,12 +215,12 @@ export class DashRenderer {
     }
   }
 
-  // --- The marble ----------------------------------------------------------------------
+  // --- The ball and its rider --------------------------------------------------------
 
-  private drawMarble(state: RunState, y: number) {
+  private drawHero(state: RunState, y: number) {
     const ctx = this.ctx;
     const size = 12 * ART;
-    // A shadow on the floor, smaller the higher the marble is.
+    // A shadow on the floor, smaller the higher the ball is.
     const lift = Math.max(0, FLOOR_Y - (y + 10));
     const sw = Math.max(6, 18 - lift / 8);
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.max(0.12, 0.4 - lift / 400)})`;
@@ -238,7 +238,8 @@ export class DashRenderer {
     const frame = state.crash ? 0 : Math.floor(this.spin) % 4;
     const img = sprite(HERO, frame, false);
     const left = Math.round((HERO_X - size / 2) * RES) / RES;
-    const top = Math.round((y - size / 2) * RES) / RES;
+    // The sprite is the rider on top of the ball; y is the ball's middle.
+    const top = Math.round((y - size / 2 - RIDER_ROWS * ART) * RES) / RES;
     if (fast) {
       ctx.globalAlpha = 0.45;
       ctx.fillStyle = '#FDBA3B';
@@ -247,14 +248,14 @@ export class DashRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    ctx.drawImage(img, left, top, size, size);
+    ctx.drawImage(img, left, top, size, img.height * ART);
     if (state.crash) {
       // Seeing stars.
       const t = performance.now() / 200;
       ctx.fillStyle = '#FDE68A';
       for (let i = 0; i < 3; i++) {
         const a = t + (i * Math.PI * 2) / 3;
-        ctx.fillRect(Math.round(HERO_X + Math.cos(a) * 12) - 1, Math.round(y - 16 + Math.sin(a) * 4) - 1, 3, 3);
+        ctx.fillRect(Math.round(HERO_X + Math.cos(a) * 12) - 1, Math.round(y - 40 + Math.sin(a) * 4) - 1, 3, 3);
       }
     }
   }
@@ -589,7 +590,7 @@ export class DashRenderer {
   private bakeShade(): HTMLCanvasElement {
     const c = makeCanvas(BOARD_W * RES, BOARD_H * RES);
     const ctx = c.getContext('2d')!;
-    // Centred ahead of the marble, so what is coming stays in the light.
+    // Centred ahead of the ball, so what is coming stays in the light.
     const cx = BOARD_W * 0.55 * RES;
     const cy = (FLOOR_Y - 70) * RES;
     const g = ctx.createRadialGradient(cx, cy, 90 * RES, cx, cy, BOARD_W * 0.8 * RES);

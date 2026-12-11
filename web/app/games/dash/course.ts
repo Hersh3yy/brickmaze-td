@@ -1,12 +1,12 @@
 /**
- * Marble Dash course: lays out the hallway ahead of the marble, one beat at a time, from
+ * Ball Dash course: lays out the hallway ahead of the ball, one beat at a time, from
  * the run's own seeded random numbers. A beat is one thing to deal with: a line of Scamps,
  * a rat, a trap, a Paper Pilot or a furniture gate.
  *
  * Fairness comes from spacing, not luck. Every beat is followed by at least
  * COURSE.spacingAfter of clear floor, measured for top speed, and two more rules cover what
  * spacing alone does not:
- * - a moving thing is placed further out by as far as it can walk towards the marble, so
+ * - a moving thing is placed further out by as far as it can walk towards the ball, so
  *   its walk never eats into the spacing;
  * - a gate after a gate gets extra room for the climb or drop between the two gaps.
  * A test plays 2,000 m at top speed on several seeds to prove it.
@@ -26,7 +26,7 @@ function pick<T extends string>(state: RunState, weights: [T, number][]): T {
   return weights[weights.length - 1]![0];
 }
 
-/** How far a moving thing can walk towards the marble before the marble reaches it. */
+/** How far a moving thing can walk towards the ball before the ball reaches it. */
 function drift(kind: Exclude<ObstacleKind, 'gate'>): number {
   return Math.ceil((THINGS[kind].speed * COURSE.wake) / SPEED.start);
 }
@@ -90,7 +90,7 @@ function placeBeat(state: RunState) {
   state.nextX = Math.round(end + COURSE.spacingAfter[kind] + random(state) * lerp(COURSE.extra.easy, COURSE.extra.hard, d));
 }
 
-/** Lay the course out up to COURSE.lookahead ahead of the marble. */
+/** Lay the course out up to COURSE.lookahead ahead of the ball. */
 export function layAhead(state: RunState): void {
   while (state.nextX < state.x + COURSE.lookahead) placeBeat(state);
 }

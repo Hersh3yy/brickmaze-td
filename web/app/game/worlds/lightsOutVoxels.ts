@@ -51,6 +51,8 @@ const MATERIALS: MaterialMap = {
   // rats: dark fur and a paler belly
   r: ['#8C817C', '#615853', '#423B38', '#2C2725'],
   e: ['#BBAFA7', '#91867F', '#69605B', '#49423E'],
+  // toy basketball
+  b: ['#FFB27A', '#EE7A2F', '#B5531A', '#7A3610'],
   C: ['#FFFFFF', '#CCCCCC', '#999999', '#666666'],
 };
 
