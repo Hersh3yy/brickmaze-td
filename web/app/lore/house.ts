@@ -259,8 +259,66 @@ const TIN_TITAN_MODEL: VoxelBuild = {
   },
 };
 
+/**
+ * Glassie: a glass marble with a red and yellow swirl inside (our own design). The round
+ * body, its shading and the glint never move; only the swirl turns. A quarter turn of a
+ * square grid maps whole pixels onto whole pixels, so the four roll frames stay crisp.
+ */
+const MARBLE_BODY: SpriteGrid = [
+  '....oooo....',
+  '..ooBBBBoo..',
+  '.oBBBBBBBBo.',
+  '.oBBBBBBBBo.',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  '.oBBBBBBBDo.',
+  '.oDBBBBBDDo.',
+  '..ooDDDDoo..',
+  '....oooo....',
+];
+/** The swirl, as [x, y, colour] cells inside the marble. */
+const MARBLE_SWIRL: [number, number, string][] = [
+  [3, 3, 'R'], [4, 3, 'R'], [3, 4, 'R'], [3, 5, 'R'], [4, 6, 'R'], [5, 6, 'R'], [6, 5, 'R'],
+  [7, 5, 'Y'], [8, 6, 'Y'], [8, 7, 'Y'], [7, 8, 'Y'], [6, 8, 'Y'], [5, 7, 'Y'],
+];
+const MARBLE_GLINT: [number, number, string][] = [
+  [3, 2, 'W'], [2, 3, 'W'], [3, 3, 'L'], [4, 2, 'L'],
+];
+
+function marbleFrame(quarterTurns: number): SpriteGrid {
+  const rows = MARBLE_BODY.map((r) => r.split(''));
+  for (const [x0, y0, c] of MARBLE_SWIRL) {
+    let x = x0;
+    let y = y0;
+    for (let i = 0; i < quarterTurns; i++) [x, y] = [11 - y, x];
+    if (rows[y]![x] === 'B' || rows[y]![x] === 'D') rows[y]![x] = c;
+  }
+  for (const [x, y, c] of MARBLE_GLINT) rows[y]![x] = c;
+  return rows.map((r) => r.join(''));
+}
+
+/** Glassie in 3D: a glass ball with the swirl showing through and a white glint. */
+const GLASSIE_MODEL: VoxelBuild = {
+  size: [10, 10, 10],
+  sculpt(s) {
+    s.ell(5, 5, 5, 4.6, 4.6, 4.6, 'u');
+    s.rod(2.6, 3.4, 6.4, 5.4, 6.8, 3.2, 0.7, 'F');
+    s.rod(5.4, 6.8, 3.2, 7.6, 4.6, 6.6, 0.7, 'Y');
+    s.ell(4.2, 4, 8.4, 0.9, 0.9, 0.7, 'X');
+  },
+};
+
 /** Toys of the house: the Night Shift. */
 export const TOYS = {
+  glassie: {
+    name: 'Glassie',
+    about: 'A glass marble with a red and yellow swirl inside. It rolled out from under the sofa one night and never stopped.',
+    frames: [0, 1, 2, 3].map(marbleFrame),
+    palette: { o: INK, B: '#7FC6DC', L: '#D4F1F8', D: '#3F86A2', W: '#FFFFFF', R: '#D64545', Y: '#F2C230' },
+    model: GLASSIE_MODEL,
+  },
   clockworkCorporal: {
     name: 'Clockwork Corporal',
     about: 'A wind-up green plastic rifleman on a round base. First in, last to stop.',
