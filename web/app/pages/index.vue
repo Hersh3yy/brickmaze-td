@@ -4,7 +4,7 @@ import { CLAN, TOYS, type Character } from '~/lore/house';
 import { modelIconUrl } from '~/games/siege/models';
 import type { TeamId } from '~/games/siege/rules';
 
-useHead({ title: 'Toy House — two toy games' });
+useHead({ title: 'Toy House — three toy games' });
 
 const { name, save } = usePlayerName();
 const { ensureLoaded, updateDisplayName } = useProfile();
@@ -46,15 +46,22 @@ const GAMES = [
     tags: 'Castle against castle · 2 against 2',
     cast: [icon(TOYS.bigRex, 0), icon(TOYS.tinTitan, 0), icon(CLAN.cellarKing, 1)],
   },
+  {
+    to: '/dash',
+    title: 'Marble Dash',
+    text: 'Roll Glassie the marble down the dark hallway. Bowl over Scamps, hop the rats and traps, and slip through the gaps in the furniture.',
+    tags: 'Endless runner · one button',
+    cast: [icon(TOYS.glassie, 0), icon(CLAN.scamp, 1), icon(CLAN.paperPilot, 1)],
+  },
 ];
 </script>
 
 <template>
   <div class="min-h-[100dvh] flex items-center justify-center p-4 bg-[#0E1218]">
-    <div class="w-full max-w-3xl space-y-8">
+    <div class="w-full max-w-5xl space-y-8">
       <div class="text-center space-y-2">
         <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-amber-200">Toy House</h1>
-        <p class="text-slate-300" style="text-wrap: balance">
+        <p class="text-slate-300 max-w-2xl mx-auto" style="text-wrap: balance">
           When the lights go out, the toys wake up and hold the house against the mice and rats in the walls.
         </p>
       </div>
@@ -83,7 +90,7 @@ const GAMES = [
         <button type="button" class="underline decoration-dotted hover:text-slate-200 cursor-pointer" @click="changeName">change</button>
       </p>
 
-      <div :class="['grid gap-4 sm:grid-cols-2 transition-opacity', editing ? 'opacity-40 pointer-events-none' : '']">
+      <div :class="['grid gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity', editing ? 'opacity-40 pointer-events-none' : '']">
         <NuxtLink
           v-for="g in GAMES"
           :key="g.to"
