@@ -29,12 +29,13 @@ sounds are synthesised, sprites are drawn in code.
 | `app/game/services/` | Profile save/load (localStorage today, API later) |
 | `app/composables/useArenaMatch.ts` | One match: state, the frame loop, player actions |
 | `app/composables/useProfile.ts`, `useMatchSetup.ts` | Profile and lobby choices shared between pages |
-| `app/pages/index.vue` | Home: the player's name and a choice of the two games |
+| `app/pages/index.vue` | Home: the player's name and a choice of the three games |
 | `app/pages/brickmaze.vue`, `play.vue` | BrickMaze TD lobby and arena |
 | `app/components/{atoms,molecules,organisms,templates}` | UI, atomic design, auto-imported by file name |
 | `tests/` | Vitest. `simulation.test.ts` shows how to play a wave headlessly with a seeded RNG |
 | `app/storage/`, `*/saves.ts` | Saves for both games: records, migrations, autosave. See [docs/saves.md](docs/saves.md) |
 | `app/games/siege/`, `app/pages/siege.vue` | Hallway Siege, the second toy-house game (castle against castle). See [docs/hallway-siege.md](docs/hallway-siege.md) |
+| `app/games/dash/`, `app/pages/dash.vue` | Marble Dash, the third toy-house game (a one-button runner). See [docs/marble-dash.md](docs/marble-dash.md) |
 | `app/lore/` | The toys and mice as plain data, shared between the games |
 | `app/composables/usePlayerName.ts` | The player's name for all games (localStorage key `toyhouse.username`), asked on the home screen |
 
@@ -72,6 +73,12 @@ visit sessions, so one session's timeline reads as the story of a run. Data is f
 | `endless-continue` | `continueEndless()` | wave, difficulty |
 | `play-again` | `playAgain()` | wave, difficulty |
 | `profile-transfer` | `TransferCodeField.vue`, after a successful copy or import | action (`export` or `import`) |
+| `dash-start` | Marble Dash: the first press of a run, in `useDashRun.ts` | run (number of runs this visit), best |
+| `dash-end` | Marble Dash: the marble crashes, in `useDashRun.ts` | score, metres, bowled, bestCombo, hops, bounces, seconds, cause, newBest, run |
+
+In Marble Dash, `run` counts runs since the page was
+opened, so `run` above 1 in `dash-end` means someone pressed Roll again. `cause` is what
+stopped the marble: `gnawer`, `trap`, `pilot`, `table`, `chair` or `radiator`.
 
 The action totals in `match-end` are plain counters in `useArenaMatch.ts`, not refs, for
 the same frame-rate reason as the rest of the match state. `seconds` and `minutes` are
