@@ -25,7 +25,24 @@ VOXELS = os.path.join(HERE, '..', '..', '..', 'app', 'game', 'worlds', 'lightsOu
 # Most faces take the lit or across tone; the pale top tone is kept for highlights.
 STOPS = (0.0, 0.14, 0.5, 0.92)
 # Fur, cloth and tin keep their pale tone for a small glint: the sprites are mid-toned.
-MATT = {'M', 'D', 'U', 'S', 'Q', 'A', 'F', 'V', 'T'}
+MATT = {'M', 'D', 'U', 'S', 'Q', 'A', 'F', 'V', 'T', 'rex', 'rexb', 'blue', 'tin', 'brown', 'brownL', 'rat'}
+# Tones for the characters the voxel file does not colour well, picked off their sprites.
+ART_TONES = {
+    'rex': ['#9DCC7A', '#588F41', '#3A612B', '#2D561D'],
+    'rexb': ['#B6D59E', '#A1CF79', '#588F41', '#3A612B'],
+    'spot': ['#4E92B8', '#306B8E', '#28597A', '#1F4560'],
+    'tin': ['#E1E8F0', '#B5C1CE', '#8496AC', '#6A8BA7'],
+    'blue': ['#A5C7DA', '#51A6DE', '#3A7FB0', '#2F6288'],
+    'brass': ['#E1CD7A', '#B87B42', '#8A5A30', '#574F57'],
+    'gun': ['#A3B0BF', '#6F7594', '#574F57', '#33303A'],
+    'brown': ['#BC875F', '#986643', '#73472F', '#57331F'],
+    'brownL': ['#D29C74', '#BC875F', '#986643', '#73472F'],
+    'pink': ['#F4BCC2', '#F8A8B0', '#CA7C6F', '#80524B'],
+    'rat': ['#9E9AA0', '#746C73', '#57505A', '#423E45'],
+    'wood': ['#F5C77D', '#DAA566', '#A6713E', '#7A4F28'],
+    'steel': ['#B5BFC8', '#92A0AC', '#5F717E', '#47515D'],
+    'cheese': ['#F5C77D', '#DFA855', '#C98A3A', '#986330'],
+}
 
 
 def voxel_tones():
@@ -37,7 +54,7 @@ def voxel_tones():
     return {k: re.findall(r'#[0-9A-Fa-f]{6}', v) for k, v in re.findall(r'^\s+(\w): \[([^\]]*)\]', block, re.M)}
 
 
-TONES = voxel_tones()
+TONES = {**voxel_tones(), **ART_TONES}
 
 
 def tones_of(key):

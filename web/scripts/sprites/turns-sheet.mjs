@@ -2,7 +2,7 @@
 // turns, first at full size, then as small as the game draws it. Run from web/, after
 // turn.py and turn.mjs:
 //
-//   node scripts/sprites/turns-sheet.mjs [out.png]     (default raw/turns/all.png)
+//   node scripts/sprites/turns-sheet.mjs [out.png] [siege]     (default raw/turns/all.png, Lights Out)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writePng } from './png.mjs';
@@ -10,7 +10,7 @@ import { TURNS, canvas, crop, shrink, toCells, todayArt } from './turnlib.mjs';
 
 // id, label, and the height in pixels the game draws today's art at: the voxel model's
 // size[2] x detail 1.6 x its scale x ART_FIT 0.9 (game/engine/spriteAtlas.ts).
-const TOYS = [
+const LIGHTS_OUT = [
   ['clockworkCorporal', 'CLOCKWORK CORPORAL - REPEATER TOWER', 30],
   ['marbleTipper', 'MARBLE TIPPER - CANNON TOWER', 41],
   ['hummingTop', 'HUMMING TOP - PULSE TOWER', 39],
@@ -26,8 +26,30 @@ const TOYS = [
   ['herald', 'HERALD - VANGUARD HERO', 22],
   ['mendwife', 'MENDWIFE - WARDEN HERO', 14],
 ];
-/** Render cells to game pixels: 2.91 cells a design unit, drawn at 1.44 pixels a unit. */
-const SHRINK = 2.02;
+// Hallway Siege's walkers, then its two towers. Heights in board pixels: the voxel model's
+// size[2] x scale x detail 3.8 x ART_FIT 0.9, halved (games/siege/models.ts); towers are
+// then drawn at 0.8 (games/siege/renderer.ts).
+const SIEGE = [
+  ['clockworkCorporal', 'CLOCKWORK CORPORAL - TOY MELEE', 36],
+  ['longneck', 'LONGNECK - TOY RANGED', 45],
+  ['marbleTipper', 'TIPPER TRUCK - TOY HEAVY', 48],
+  ['bigRex', 'BIG REX - TOY CHAMPION', 32],
+  ['tinTitan', 'TIN TITAN - TOY ARTILLERY', 51],
+  ['scamp', 'SCAMP - MOUSE MELEE', 15],
+  ['spitballer', 'SPITBALLER - MOUSE RANGED', 15],
+  ['gnawer', 'GNAWER - MOUSE HEAVY', 29],
+  ['cellarKing', 'CELLAR KING - MOUSE CHAMPION', 29],
+  ['paperPilot', 'PAPER PILOT - MOUSE ARTILLERY', 17],
+  ['hummingTop', 'HUMMING TOP - TOY TOWER', 38],
+  ['sprungTrap', 'SPRUNG TRAP - MOUSE TOWER', 38],
+];
+const siege = process.argv[3] === 'siege';
+const TOYS = siege ? SIEGE : LIGHTS_OUT;
+/**
+ * Render cells to game pixels. Lights Out: 2.91 cells a design unit, drawn at 1.44 pixels a
+ * unit. Siege draws bigger: the same, scaled so the rendered Corporal is as tall as today's.
+ */
+const SHRINK = siege ? (2.02 * 32) / 36 : 2.02;
 
 // A 3 x 5 pixel font, capitals and the hyphen: rows of 3 bits. M and W need 5.
 const FONT = Object.fromEntries(
@@ -47,14 +69,15 @@ const LIGHT = [0x4a, 0x44, 0x58];
 const blocks = TOYS.map(([id, label, gamePx]) => {
   const { palette, turns } = JSON.parse(readFileSync(join(TURNS, id, 'grids.json'), 'utf8'));
   const art = crop(todayArt(id));
-  const full = turns.map((g) => crop(toCells(g, palette)));
+  const facings = siege ? turns.filter((_, n) => n % (turns.length / 8) === 0) : turns;
+  const full = facings.map((g) => crop(toCells(g, palette)));
   const small = full.map((cells) => shrink(cells, SHRINK));
   const artSmall = shrink(art, art.length / gamePx);
   const width = (list) => Math.max(...list.map((t) => t[0].length));
   const height = (list) => Math.max(...list.map((t) => t.length));
   const tile = { w: width([art, ...full]) * BIG + PAD, h: height([art, ...full]) * BIG + PAD };
   const mini = { art: width([artSmall]) * SMALL + PAD, w: width(small) * SMALL + PAD, h: height([artSmall, ...small]) * SMALL + PAD };
-  const rows = Math.ceil(turns.length / 8);
+  const rows = Math.ceil(full.length / 8);
   return { label, art, full, small, artSmall, tile, mini, rows };
 });
 

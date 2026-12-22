@@ -136,8 +136,9 @@ export function shrink(cells, f) {
       const votes = new Map();
       let empty = 0;
       let total = 0;
-      for (let j = Math.floor(y * sy); j < Math.min(h, Math.floor((y + 1) * sy)); j++)
-        for (let i = Math.floor(x * sy); i < Math.min(w, Math.floor((x + 1) * sy)); i++) {
+      // At least one source cell each way, so a factor under 1 enlarges instead of leaving gaps.
+      for (let j = Math.floor(y * sy); j < Math.min(h, Math.max(Math.floor(y * sy) + 1, Math.floor((y + 1) * sy))); j++)
+        for (let i = Math.floor(x * sy); i < Math.min(w, Math.max(Math.floor(x * sy) + 1, Math.floor((x + 1) * sy))); i++) {
           total++;
           const c = cells[j][i];
           if (!c) empty++;

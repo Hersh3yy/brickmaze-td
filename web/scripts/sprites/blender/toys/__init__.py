@@ -1,6 +1,6 @@
-"""Every Lights Out toy: its sprite's art id -> (builder, directions)."""
+"""Every modelled toy: its sprite's art id -> (builder, directions)."""
 
-from . import mice, towers
+from . import mice, siege, towers
 
 TOWER_DIRS = 16
 WALK_DIRS = 8
@@ -21,4 +21,10 @@ TOYS = {
     'paperPilot': (mice.paper_pilot, WALK_DIRS),
     'herald': (mice.herald, WALK_DIRS),
     'mendwife': (mice.mendwife, WALK_DIRS),
+    # Hallway Siege only.
+    'bigRex': (siege.big_rex, WALK_DIRS),
+    'tinTitan': (siege.tin_titan, WALK_DIRS),
+    'spitballer': (siege.spitballer, WALK_DIRS),
+    'gnawer': (siege.gnawer, WALK_DIRS),
+    'sprungTrap': (siege.sprung_trap, WALK_DIRS),
 }
