@@ -20,8 +20,8 @@ const LETTERS = 'ABCDEFGHIJKLMNPQRSTUVWXYZabcdefghijklmnpqrstuvwxyz0123456789';
  * night ink, with a one-pixel ink edge added round the outside (so thin tails, barrels and
  * antennae keep their colour). Returns the palette, the grids as strings, and meta.json.
  */
-export function snapToy(id) {
-  const dir = join(TURNS, id);
+export function snapToy(id, root = TURNS) {
+  const dir = join(root, id);
   const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
   // Near-black materials (eyes, speed lines) are ink, so no second ink edge grows round them.
   const tones = Object.values(meta.tones).flat().map((h) => h.toUpperCase());

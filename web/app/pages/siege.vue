@@ -151,7 +151,7 @@ function onKey(ev: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey);
-  // Bake every unit's 3D model in all facings while the start screen is up.
+  // Bake every unit's sprite in all facings while the start screen is up.
   void warmUp(
     ([0, 1] as const).flatMap((t) =>
       BUILDING_LIST.map((kind) => ({ ch: SIDES[t].buildings[kind].character, team: t, frames: (t === 1 && kind !== 'tower' ? [0, 1] : [0]) as (0 | 1)[] }))

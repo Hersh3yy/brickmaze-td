@@ -10,7 +10,10 @@ Renders go to scripts/sprites/raw/turns/<id>/<dir>.png (gitignored), transparent
 meta.json that names the tones used. `node scripts/sprites/turn.mjs <id>` then snaps them to
 the house pixel grid.
 
-Every toy is rendered with one camera, so they share a scale and a ground point.
+Every toy is rendered with one camera, so they share a scale and a ground point. A toy may
+be asked for at another size, as `bigRex@212` (the frame in pixels, a multiple of CELL): the
+same view with more or fewer art pixels, which is how siege-turns.mjs matches the sizes a game
+draws. `--out <folder>` writes somewhere other than raw/turns.
 Direction 0 faces right on screen, then clockwise, like the sprite atlas.
 """
 
@@ -40,12 +43,12 @@ ELEVATION = 30.0
 LOOK_AT = (0.0, 0.0, 8.5)
 
 
-def scene():
+def scene(size=SIZE):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_EEVEE'
-    sc.render.resolution_x = SIZE
-    sc.render.resolution_y = SIZE
+    sc.render.resolution_x = size
+    sc.render.resolution_y = size
     sc.render.film_transparent = True
     # No anti-aliasing: every pixel is one house tone, which the grid snap then votes on.
     sc.render.filter_size = 0.01
@@ -101,17 +104,17 @@ def scene():
     return sc, plain
 
 
-def render(toy, dirs=None):
+def render(toy, dirs=None, size=SIZE, root_dir=RAW):
     build, default_dirs = TOYS[toy]
     dirs = dirs or default_dirs
-    sc, plain = scene()
+    sc, plain = scene(size)
     root = bpy.data.objects.new(toy, None)
     screen = bpy.data.objects.new('screen', None)
     sc.collection.objects.link(root)
     sc.collection.objects.link(screen)
     kit = Kit(sc.collection, plain, root, screen)
     build(kit)
-    out = os.path.join(RAW, toy)
+    out = os.path.join(root_dir, toy)
     os.makedirs(out, exist_ok=True)
     for name in os.listdir(out):
         if name.endswith('.png') and name[:-4].isdigit():
@@ -122,8 +125,8 @@ def render(toy, dirs=None):
         sc.render.filepath = os.path.join(out, f'{d:02d}.png')
         bpy.ops.render.render(write_still=True)
     # The ground point in art pixels, for when the game draws these.
-    ground_row = (SIZE / 2 + LOOK_AT[2] * math.cos(math.radians(ELEVATION)) * SIZE / ORTHO) / CELL
-    meta = {'dirs': dirs, 'cell': CELL, 'ground': [SIZE / CELL / 2, round(ground_row, 1)], 'tones': {k: tones_of(k) for k in kit.mats}}
+    ground_row = (size / 2 + LOOK_AT[2] * math.cos(math.radians(ELEVATION)) * size / ORTHO) / CELL
+    meta = {'dirs': dirs, 'cell': CELL, 'ground': [size / CELL / 2, round(ground_row, 1)], 'tones': {k: tones_of(k) for k in kit.mats}}
     with open(os.path.join(out, 'meta.json'), 'w') as f:
         json.dump(meta, f, indent=1)
     print(f'rendered {toy}: {dirs} directions')
@@ -131,13 +134,19 @@ def render(toy, dirs=None):
 
 def main():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    out = RAW
+    if '--out' in args:
+        at = args.index('--out')
+        out = os.path.abspath(args[at + 1])
+        del args[at : at + 2]
     dirs = int(args.pop()) if args and args[-1].isdigit() else None
-    names = list(TOYS) if not args or args == ['all'] else args
+    wanted = [a.partition('@') for a in (list(TOYS) if not args or args == ['all'] else args)]
+    names = [n for n, _, _ in wanted]
     unknown = [n for n in names if n not in TOYS]
     if unknown:
         sys.exit(f'unknown toys {unknown}; known: {list(TOYS)}')
-    for name in names:
-        render(name, dirs)
+    for name, _, size in wanted:
+        render(name, dirs, int(size or SIZE), out)
 
 
 main()
