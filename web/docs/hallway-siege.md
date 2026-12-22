@@ -77,8 +77,8 @@ Damage by attack (rows) and armour (columns):
 In plain words: **melee beats ranged**, **ranged beats heavy**, and **heavy beats melee**. Heavy units also break buildings. A seeded test checks that each counter wins an even fight.
 
 **Other rules:**
-- A building or an upgrade adds 5.2% of its price to its owner's income.
-- An upgrade costs the building's price (to level 2), then 1.5 times its price (to level 3). Each level gives +30% health and damage.
+- A building adds 5.2% of its price to its owner's income. Upgrades do not.
+- An upgrade costs 1.5 times the building's price (to level 2), then twice its price (to level 3). Each level gives +30% health and damage.
 - A kill pays 6.1% of that unit's building price. Destroying a building pays 13% of its price.
 - Each player can have at most 40 units alive at once.
 - Castles have 5000 health. Every second they shoot at the three nearest attackers (30 damage each, reach 140).
@@ -231,22 +231,30 @@ Hiren's words: "gold at end is useless" and "on normal i almost lost and once i 
 - **Equal computer teams:** 5 wins each. Every match ends with a fallen castle between 5:20 and 8:10. The lead changed sides 11 times in 10 matches (it was 4).
 - **Steady test player** (a fixed mix, never uses the new buys): wins 8 of 12 on Normal and none on Hard. A person who repairs, sends and buys back spells should do better.
 
-## Seventh round: a slower build-up (22 Dec)
+## Seventh round: a slower build-up, and never maxed out for long (22 Dec)
 
-Hiren's words: "not necesserily about speed but like cost of things etc, pace is high". So units walk and fight as fast as before, and the economy is slower.
+Hiren's words: "not necesserily about speed but like cost of things etc, pace is high" and "for a long time i am maxed out" (on Normal). So units walk and fight as fast as before, and the economy is slower.
 
-- **Everything costs about 15% more:** buildings, and with them upgrades and Send now, plus castle repairs (175, then 60 more each time) and spell buy-backs (140, then 70 more each time).
-- **Income and bounties stay the same in gold.** They are shares of the price, so the shares went down: 5.2% of a price to income (was 6%), 6.1% per kill (was 7%) and 13% for a building (was 15%). Without this, dearer buildings pay more too, and part of the change cancels out.
+**The cause:** upgrades raised income, so each one paid for the next faster and faster. The test player had all 12 buildings at level 3 at 3:30 of a 5:21 match, and ended it with 7,000 unspent.
+
+**What changed:**
+- **Upgrades no longer raise income.** Only buildings do.
+- **Upgrades cost more:** 1.5 times the building's price to level 2 and twice to level 3 (was 1 and 1.5 times), rounded to 5.
+- **Everything else costs about 15% more:** buildings, and with them Send now, plus castle repairs (175, then 60 more each time) and spell buy-backs (140, then 70 more each time).
+- **Building income and bounties stay the same in gold.** They are shares of the price, so the shares went down: 5.2% of a price to income (was 6%), 6.1% per kill (was 7%) and 13% for a building (was 15%). Without this, dearer buildings pay more too, and part of the change cancels out.
 - **The start still buys the opening pair:** 205 gold (was 180) for one melee and one ranged building.
-- **Normal opponents earn 75%** (was 72%). A slower start helps whoever builds first, which is the player, so without this Normal became easier.
+- **Normal opponents earn 79%** (was 72%), so Normal stays as hard as it was.
 
-**Measured, before and after** (300 seeded matches per row, median times; the steady test player never uses repairs, buy-backs or Send now):
+**Measured on Normal, before and after** (300 seeded matches each, median times). "Steady" is the test player. "Keen" acts every half second, counters what it sees and builds the big ones. Neither uses repairs, buy-backs or Send now.
 
-| | Before | After |
-| --- | --- | --- |
-| 6th building | 1:13 | 1:22 |
-| Plot full (12 buildings) | 1:58 | 2:19 |
-| Plot full and 30 levels in total | 3:13 | 3:40 |
-| Match length, Normal | 5:22 | 5:54 |
-| Match length, equal computer teams | 6:36 | 7:01 |
-| Steady player wins on Easy, Normal, Hard | 100%, 81%, 2% | 100%, 80%, 7% |
+| | Steady, before | Steady, after | Keen, before | Keen, after |
+| --- | --- | --- | --- | --- |
+| Plot full (12 buildings) | 1:57 | 2:18 | 2:41 | 3:06 |
+| Matches that ever max out | all | 39% | all | 25% |
+| Maxed out at, in those matches | 3:30 | 6:15 | 4:16 | 7:27 |
+| Average share of a match spent maxed out | 36% | 7% | 31% | 3% |
+| Gold left at the end | 7,025 | 234 | 9,887 | 300 |
+| Match length | 5:21 | 5:59 | 6:05 | 6:35 |
+| Wins | 81% | 79% | 87% | 90% |
+
+**Other difficulties** share the prices. Easy: still nearly always won, and almost never maxed out. Hard: easier for the steady player (2% to about 27% wins), about the same for the keen one (39% to about 44%). More income for the Hard opponents barely moved the first and hurt the second, so it stays at 80%.

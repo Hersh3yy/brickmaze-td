@@ -3,6 +3,7 @@ import {
   BUILDING_STATS,
   ECONOMY,
   LIGHTS_ON_AT,
+  MAX_LEVEL,
   PLOT_COLS,
   PLOT_ROWS,
   REPAIR,
@@ -44,7 +45,7 @@ function run(state: MatchState, ticks: number) {
  * is full, and casts a spell now and then without aiming well. It never counters. A person
  * who reads the board should do better than this.
  */
-function steadyPlayer(seed: number, difficulty: Difficulty): MatchState {
+function steadyPlayer(seed: number, difficulty: Difficulty, eachTick?: (s: MatchState) => void): MatchState {
   const s = createMatch({ seed, humans: [0], difficulty })
   const order: BuildingKind[] = ['melee', 'ranged', 'melee', 'heavy', 'ranged']
   let next = 0
@@ -75,6 +76,7 @@ function steadyPlayer(seed: number, difficulty: Difficulty): MatchState {
     }
     step(s)
     s.events = []
+    eachTick?.(s)
   }
   return s
 }
@@ -309,6 +311,20 @@ describe('Hallway Siege simulation', () => {
     const wins = (d: Difficulty) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((seed) => steadyPlayer(seed, d).winner === 0).length
     expect(wins('easy')).toBeGreaterThanOrEqual(6)
     expect(wins('hard')).toBeLessThanOrEqual(2)
+  }, 120000)
+
+  // There should be something left to buy for nearly the whole match.
+  it('a steady player on Normal is not maxed out for long', () => {
+    const top = PLOT_COLS * PLOT_ROWS * MAX_LEVEL
+    const shares = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => {
+      let maxedAt: number | null = null
+      const end = steadyPlayer(seed, 'normal', (s) => {
+        const levels = s.buildings.reduce((n, b) => n + (b.owner === 0 ? b.level : 0), 0)
+        if (levels === top) maxedAt ??= s.time
+      }).time
+      return maxedAt === null ? 0 : (end - maxedAt) / end
+    })
+    expect(shares.reduce((a, b) => a + b, 0) / shares.length).toBeLessThan(0.15)
   }, 120000)
 
   // Equal computer teams should break through, not stall until the lights come on.

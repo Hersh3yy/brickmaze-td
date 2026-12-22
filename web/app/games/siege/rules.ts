@@ -121,6 +121,8 @@ export const ECONOMY = {
    * Part of a building's price added to its owner's income for good. Income and bounties are
    * shares of the price, so when prices change, change these too: otherwise dearer buildings
    * also pay more, and most of the change cancels out.
+   * Upgrades do not raise income: when they did, each one paid for the next faster and faster,
+   * and everything was at the top level with a third of the match still to go.
    */
   buildingIncomeShare: 0.052,
   /** Living units per player, to keep the board readable and the frame rate up. */
@@ -162,12 +164,15 @@ export const LIGHTS_ON_AT = 600;
 /** Buildings can be upgraded twice. Each level makes its units (or its shots) stronger. */
 export const MAX_LEVEL = 3;
 export const LEVEL_BONUS = 0.3;
-/** Upgrade price as a multiple of the building's price: to level 2, then to level 3. */
-export const UPGRADE_COST_MULT = [1, 1.5];
+/**
+ * Upgrade price as a multiple of the building's price: to level 2, then to level 3. This is
+ * what gold goes into for the second half of a match, so it sets when a player is maxed out.
+ */
+export const UPGRADE_COST_MULT = [1.5, 2];
 
 export function upgradeCost(kind: BuildingKind, level: number): number | null {
   if (level >= MAX_LEVEL) return null;
-  return Math.round(BUILDING_STATS[kind].cost * UPGRADE_COST_MULT[level - 1]!);
+  return Math.round((BUILDING_STATS[kind].cost * UPGRADE_COST_MULT[level - 1]!) / 5) * 5;
 }
 
 export function levelMult(level: number): number {
@@ -230,7 +235,7 @@ export const DIFFICULTY: Record<
 > = {
   // Easy mice never cast.
   easy: { incomeMult: 0.62, rampPerMinute: 0, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
-  normal: { incomeMult: 0.75, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
+  normal: { incomeMult: 0.79, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
   hard: { incomeMult: 0.8, rampPerMinute: 0.08, startAfter: 15, thinkEvery: 2, counterAfter: 90, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
 };
 
