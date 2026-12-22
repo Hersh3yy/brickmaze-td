@@ -21,3 +21,14 @@ The toys and mice in BrickMaze TD (Lights Out), Hallway Siege and Ball Dash are 
 - Ball Dash: mice, rats, traps and pilots use the same art, fitted inside the box their old pixel grid filled so it matches the hit box. The hero is two pieces, `ballRider` on top of `basketball`, so the ball can turn a quarter at a time under him; `ballCorporal` is the one-piece version for icons.
 
 The voxel models stay as the fallback: drop an `art` entry and that character is 3D again.
+
+## Every facing from a 3D model (spike)
+
+The Lights Out toys also exist as Blender models, to see whether rendering beats drawing one side view per character. They are not wired into any game yet. Each model in `scripts/sprites/blender/toys/` is traced off its sprite (`Art` in `kit.py` turns a grid cell into a point) and uses the house tones read from `lightsOutVoxels.ts`. Every toy is rendered with one camera, 16 directions for towers and 8 for creeps and heroes, direction 0 facing right and then clockwise, like the atlas. Blender runs offline, costs nothing and takes about 80 seconds for the whole cast; only flat pixel grids would ship.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/sprites/blender/turn.py -- all   # or one id
+    node scripts/sprites/turn.mjs all              # renders to house pixel grids and a sheet per toy
+    node scripts/sprites/turns-sheet.mjs out.png   # every toy beside its sprite, full and game size
+
+Output goes to `scripts/sprites/raw/turns/<id>/` (gitignored): `NN.png` renders, `grids.json` and `sheet.png`. The grids have no walk frames, no Elite trim and no element colour. The ids are the art ids, so the boss is `cellarKing`.
+
