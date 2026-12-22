@@ -6,6 +6,12 @@
  */
 
 export const TICK = 1 / 20;
+/**
+ * Game seconds per real second. The match loop scales real time by this, so walking, training,
+ * attacks, shots, income, spells, the computer players and the match clock all slow down
+ * together and the balance stays the same. Every other time in this file is in game seconds.
+ */
+export const GAME_SPEED = 0.85;
 export const BOARD_W = 960;
 export const BOARD_H = 540;
 

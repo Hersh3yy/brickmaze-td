@@ -230,3 +230,11 @@ Hiren's words: "gold at end is useless" and "on normal i almost lost and once i 
 **Measured after:**
 - **Equal computer teams:** 5 wins each. Every match ends with a fallen castle between 5:20 and 8:10. The lead changed sides 11 times in 10 matches (it was 4).
 - **Steady test player** (a fixed mix, never uses the new buys): wins 8 of 12 on Normal and none on Hard. A person who repairs, sends and buys back spells should do better.
+
+## Seventh round: the whole game 15% slower (22 Dec)
+
+Hiren asked for gameplay 10 to 20% slower.
+
+- **One setting:** `GAME_SPEED = 0.85` in `rules.ts`. The match loop scales real time by it, so everything in a match slows down together and no balance number changed.
+- **Game seconds and real seconds now differ.** All times in this note, in the rules and on the match clock are game seconds. One game second takes about 1.18 real seconds: sudden death (8:00) comes after about 9:25, and lights on (10:00) after about 11:46.
+- **Not affected:** menus, messages, the board shake, and the other games.
