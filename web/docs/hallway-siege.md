@@ -35,7 +35,7 @@ Real multiplayer is a separate project with its own planning session: the whole 
 
 These timings come from computer-only test matches.
 
-- **0:00** Each player starts with 180, enough for two buildings.
+- **0:00** Each player starts with 205, enough for a melee and a ranged building.
 - **About 0:30** The first units meet on the rug.
 - **About 2:00** The plots are full, and gold goes into upgrades. Kills pay a bounty, so the team that wins fights can push.
 - **8:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
@@ -58,12 +58,12 @@ The rules (`app/games/siege/rules.ts`) only use plain ids. Names, characters and
 
 | Rule id | Cost | Unit | Toys (Night Shift) | Mice (Wainscot Clan) |
 | --- | --- | --- | --- | --- |
-| `melee` | 80 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
-| `ranged` | 100 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
-| `heavy` | 170 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
-| `champion` | 320 | a unit every 50 s, 1500 health, bites around its target, Crush attack, Plated armour | **Rex Pen** sends Big Rexes | **Rat Throne** sends Cellar Kings |
-| `artillery` | 280 | a unit every 42 s, 320 health, reach 180, splash, Blast attack, Light armour | **Mech Hangar** sends Tin Titans | **Paper Mill** sends Paper Pilots |
-| `tower` | 300 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
+| `melee` | 90 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
+| `ranged` | 115 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
+| `heavy` | 195 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
+| `champion` | 370 | a unit every 50 s, 1500 health, bites around its target, Crush attack, Plated armour | **Rex Pen** sends Big Rexes | **Rat Throne** sends Cellar Kings |
+| `artillery` | 320 | a unit every 42 s, 320 health, reach 180, splash, Blast attack, Light armour | **Mech Hangar** sends Tin Titans | **Paper Mill** sends Paper Pilots |
+| `tower` | 345 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
 
 Damage by attack (rows) and armour (columns):
 
@@ -77,9 +77,9 @@ Damage by attack (rows) and armour (columns):
 In plain words: **melee beats ranged**, **ranged beats heavy**, and **heavy beats melee**. Heavy units also break buildings. A seeded test checks that each counter wins an even fight.
 
 **Other rules:**
-- A building adds 10% of its price to its owner's income.
+- A building or an upgrade adds 5.2% of its price to its owner's income.
 - An upgrade costs the building's price (to level 2), then 1.5 times its price (to level 3). Each level gives +30% health and damage.
-- A kill pays 10% of that unit's building price. Destroying a building pays 30% of its price.
+- A kill pays 6.1% of that unit's building price. Destroying a building pays 13% of its price.
 - Each player can have at most 40 units alive at once.
 - Castles have 5000 health. Every second they shoot at the three nearest attackers (30 damage each, reach 140).
 
@@ -231,10 +231,22 @@ Hiren's words: "gold at end is useless" and "on normal i almost lost and once i 
 - **Equal computer teams:** 5 wins each. Every match ends with a fallen castle between 5:20 and 8:10. The lead changed sides 11 times in 10 matches (it was 4).
 - **Steady test player** (a fixed mix, never uses the new buys): wins 8 of 12 on Normal and none on Hard. A person who repairs, sends and buys back spells should do better.
 
-## Seventh round: the whole game 15% slower (22 Dec)
+## Seventh round: a slower build-up (22 Dec)
 
-Hiren asked for gameplay 10 to 20% slower.
+Hiren's words: "not necesserily about speed but like cost of things etc, pace is high". So units walk and fight as fast as before, and the economy is slower.
 
-- **One setting:** `GAME_SPEED = 0.85` in `rules.ts`. The match loop scales real time by it, so everything in a match slows down together and no balance number changed.
-- **Game seconds and real seconds now differ.** All times in this note, in the rules and on the match clock are game seconds. One game second takes about 1.18 real seconds: sudden death (8:00) comes after about 9:25, and lights on (10:00) after about 11:46.
-- **Not affected:** menus, messages, the board shake, and the other games.
+- **Everything costs about 15% more:** buildings, and with them upgrades and Send now, plus castle repairs (175, then 60 more each time) and spell buy-backs (140, then 70 more each time).
+- **Income and bounties stay the same in gold.** They are shares of the price, so the shares went down: 5.2% of a price to income (was 6%), 6.1% per kill (was 7%) and 13% for a building (was 15%). Without this, dearer buildings pay more too, and part of the change cancels out.
+- **The start still buys the opening pair:** 205 gold (was 180) for one melee and one ranged building.
+- **Normal opponents earn 75%** (was 72%). A slower start helps whoever builds first, which is the player, so without this Normal became easier.
+
+**Measured, before and after** (300 seeded matches per row, median times; the steady test player never uses repairs, buy-backs or Send now):
+
+| | Before | After |
+| --- | --- | --- |
+| 6th building | 1:13 | 1:22 |
+| Plot full (12 buildings) | 1:58 | 2:19 |
+| Plot full and 30 levels in total | 3:13 | 3:40 |
+| Match length, Normal | 5:22 | 5:54 |
+| Match length, equal computer teams | 6:36 | 7:01 |
+| Steady player wins on Easy, Normal, Hard | 100%, 81%, 2% | 100%, 80%, 7% |

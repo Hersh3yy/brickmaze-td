@@ -6,12 +6,6 @@
  */
 
 export const TICK = 1 / 20;
-/**
- * Game seconds per real second. The match loop scales real time by this, so walking, training,
- * attacks, shots, income, spells, the computer players and the match clock all slow down
- * together and the balance stays the same. Every other time in this file is in game seconds.
- */
-export const GAME_SPEED = 0.85;
 export const BOARD_W = 960;
 export const BOARD_H = 540;
 
@@ -92,12 +86,12 @@ export interface BuildingStats {
 }
 
 export const BUILDING_STATS: Record<BuildingKind, BuildingStats> = {
-  melee: { cost: 80, hp: 300, trainTime: 18 },
-  ranged: { cost: 100, hp: 280, trainTime: 23 },
-  heavy: { cost: 170, hp: 380, trainTime: 36 },
-  champion: { cost: 320, hp: 480, trainTime: 50 },
-  artillery: { cost: 280, hp: 420, trainTime: 42 },
-  tower: { cost: 300, hp: 600, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
+  melee: { cost: 90, hp: 300, trainTime: 18 },
+  ranged: { cost: 115, hp: 280, trainTime: 23 },
+  heavy: { cost: 195, hp: 380, trainTime: 36 },
+  champion: { cost: 370, hp: 480, trainTime: 50 },
+  artillery: { cost: 320, hp: 420, trainTime: 42 },
+  tower: { cost: 345, hp: 600, tower: { damage: 22, cooldown: 0.9, range: 130, attack: 'spark' } },
 };
 
 export const BUILDING_SIZE = 30;
@@ -118,12 +112,17 @@ export const CASTLE = {
 };
 
 export const ECONOMY = {
-  startGold: 180,
+  /** Just enough for the opening pair: one melee and one ranged building. */
+  startGold: 205,
   /** Income is paid every incomeEvery seconds. */
   incomeEvery: 5,
   baseIncome: 12,
-  /** Part of a building's price added to its owner's income for good. */
-  buildingIncomeShare: 0.06,
+  /**
+   * Part of a building's price added to its owner's income for good. Income and bounties are
+   * shares of the price, so when prices change, change these too: otherwise dearer buildings
+   * also pay more, and most of the change cancels out.
+   */
+  buildingIncomeShare: 0.052,
   /** Living units per player, to keep the board readable and the frame rate up. */
   unitCap: 40,
 };
@@ -176,7 +175,7 @@ export function levelMult(level: number): number {
 }
 
 /** Gold for a kill, so the team that wins fights can build more and push. */
-export const BOUNTY_SHARE = { unit: 0.07, building: 0.15 };
+export const BOUNTY_SHARE = { unit: 0.061, building: 0.13 };
 
 /**
  * Gold that stays useful all match.
@@ -186,14 +185,14 @@ export const BOUNTY_SHARE = { unit: 0.07, building: 0.15 };
  * - Repair: heal your team's castle; each repair by the same player costs a bit more.
  */
 export const SEND_NOW_SHARE = 0.5;
-export const REPAIR = { hp: 500, cost: 150, costStep: 50 };
+export const REPAIR = { hp: 500, cost: 175, costStep: 60 };
 
 export function sendNowCost(kind: BuildingKind, level: number): number {
   return Math.round(BUILDING_STATS[kind].cost * SEND_NOW_SHARE * levelMult(level));
 }
 
 /** Recharge: pay to make a spell ready at once; each recharge of that spell costs more. */
-export const RECHARGE = { cost: 120, costStep: 60 };
+export const RECHARGE = { cost: 140, costStep: 70 };
 
 export function rechargeCost(done: number): number {
   return RECHARGE.cost + RECHARGE.costStep * done;
@@ -231,7 +230,7 @@ export const DIFFICULTY: Record<
 > = {
   // Easy mice never cast.
   easy: { incomeMult: 0.62, rampPerMinute: 0, startAfter: 15, thinkEvery: 3.5, counterAfter: 150, spellEvery: 8, spellCrowd: Infinity, aimMiss: 1 },
-  normal: { incomeMult: 0.72, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
+  normal: { incomeMult: 0.75, rampPerMinute: 0.02, startAfter: 12, thinkEvery: 3.2, counterAfter: 130, spellEvery: 5, spellCrowd: 8, aimMiss: 0.9 },
   hard: { incomeMult: 0.8, rampPerMinute: 0.08, startAfter: 15, thinkEvery: 2, counterAfter: 90, spellEvery: 1.5, spellCrowd: 5, aimMiss: 0.3 },
 };
 

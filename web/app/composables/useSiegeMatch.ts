@@ -11,7 +11,6 @@ import {
   BOARD_W,
   BUILDING_LIST,
   BUILDING_STATS,
-  GAME_SPEED,
   SPELL_LIST,
   SPELL_STATS,
   TEAM_OF,
@@ -280,7 +279,7 @@ export function useSiegeMatch() {
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
     if (state.winner === null && !paused.value) {
-      acc += dt * GAME_SPEED;
+      acc += dt;
       while (acc >= TICK) {
         step(state);
         acc -= TICK;

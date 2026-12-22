@@ -150,8 +150,9 @@ describe('Hallway Siege simulation', () => {
     ]
     for (const [winner, loser] of fights) {
       it(`${winner} beats ${loser}`, () => {
-        // Same gold on both sides: count units by their building's price.
-        const n = (kind: UnitKind) => Math.round(600 / BUILDING_STATS[kind].cost)
+        // Same gold on both sides: count units by their building's price. Scale the budget along
+        // with prices, or rounding to whole units makes the fight uneven.
+        const n = (kind: UnitKind) => Math.round(690 / BUILDING_STATS[kind].cost)
         for (const side of [0, 1] as const) {
           const s = quietMatch(3 + side)
           const [left, right] = side === 0 ? [winner, loser] : [loser, winner]
