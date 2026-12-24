@@ -3,7 +3,8 @@
  * The kitchen floor is baked once into an offscreen canvas, the buttons once per kind, and
  * the toys and mice once per facing; each frame only blits those and draws a few shapes.
  */
-import { INK } from '~/lore/house';
+import { WALK_STEPS, walkStep, type WalkStep } from '~/game/worlds/turns';
+import { INK, type Character } from '~/lore/house';
 import { BOARD_H, BOARD_W, BUTTON, CAR, HOLES, MOUSE, TICK, TOP, WALL, multiplierFor, type ButtonKind } from './rules';
 import { angleDiff, type Fx, type Knot, type Mouse, type RunState } from './simulation';
 import { CAST, clockFace } from './theme';
@@ -515,8 +516,7 @@ export class ButtonRunRenderer {
   }
 
   private mouseSprite(angle: number, t: number, id: number): ModelSprite {
-    const frame = (Math.floor(t * 9 + id * 0.37) % 2) as 0 | 1;
-    return modelSprite(CAST.mouse, MOUSE_DIRS, dirOf(angle, MOUSE_DIRS), frame);
+    return modelSprite(CAST.mouse, MOUSE_DIRS, dirOf(angle, MOUSE_DIRS), walkStep(t * 13 + id * 0.37));
   }
 
   private drawMouse(state: RunState, m: Mouse, alpha: number, t: number) {
@@ -648,8 +648,8 @@ export class ButtonRunRenderer {
 }
 
 /** Every sprite the game draws, for warming up on the start screen. */
-export const WARM_UP_JOBS = [
-  { ch: CAST.car, dirs: CAR_DIRS, frames: [0] as (0 | 1)[] },
-  { ch: CAST.mouse, dirs: MOUSE_DIRS, frames: [0, 1] as (0 | 1)[] },
-  { ch: CAST.top, dirs: TOP_DIRS, frames: [0] as (0 | 1)[] },
+export const WARM_UP_JOBS: { ch: Character; dirs: number; steps: WalkStep[] }[] = [
+  { ch: CAST.car, dirs: CAR_DIRS, steps: [0] },
+  { ch: CAST.mouse, dirs: MOUSE_DIRS, steps: WALK_STEPS },
+  { ch: CAST.top, dirs: TOP_DIRS, steps: [0] },
 ];

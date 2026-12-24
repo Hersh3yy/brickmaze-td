@@ -5,7 +5,7 @@ import { modelIconUrl } from '~/games/siege/models';
 import { modelIconUrl as buttonRunIcon } from '~/games/button-run/models';
 import type { TeamId } from '~/games/siege/rules';
 
-useHead({ title: 'Toy House — three toy games' });
+useHead({ title: 'Toy House — four toy games' });
 
 const { name, save } = usePlayerName();
 const { ensureLoaded, updateDisplayName } = useProfile();
@@ -54,6 +54,13 @@ const GAMES = [
     tags: 'Arcade · one more run',
     cast: [buttonRunIcon(TOYS.pullbackRacer), buttonRunIcon(CLAN.scamp), buttonRunIcon(TOYS.hummingTop)],
   },
+  {
+    to: '/dash',
+    title: 'Ball Dash',
+    text: 'Ride a basketball down the dark hallway with the Ball Corporal. Bowl over Scamps, hop the rats and traps, and slip through the gaps in the furniture.',
+    tags: 'Endless runner · one button',
+    cast: [icon(TOYS.ballCorporal, 0), icon(CLAN.scamp, 1), icon(CLAN.paperPilot, 1)],
+  },
 ];
 </script>
 
@@ -62,7 +69,7 @@ const GAMES = [
     <div class="w-full max-w-5xl space-y-8">
       <div class="text-center space-y-2">
         <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-amber-200">Toy House</h1>
-        <p class="text-slate-300" style="text-wrap: balance">
+        <p class="text-slate-300 max-w-2xl mx-auto" style="text-wrap: balance">
           When the lights go out, the toys wake up and hold the house against the mice and rats in the walls.
         </p>
       </div>

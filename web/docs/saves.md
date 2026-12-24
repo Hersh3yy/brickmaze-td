@@ -49,6 +49,7 @@ is `<game>:<name>`.
 | `toyhouse:siege:run` | the match in progress | every 2 s while running, on pause, on leave, tab hidden |
 | `toyhouse:button-run:best` | best score with its buttons, latest hour reached, runs finished | run end |
 | `toyhouse:button-run:run` | the run in progress | every 2 s while running, on pause, on leave, tab hidden |
+| `toyhouse:dash:best` | Marble Dash: the best run per player name (score, metres, bowled, best combo, when) | a run ends with a new best |
 
 Older builds used `toyhouse.username`, `brickmaze_td_profile_v1` and `brickmaze.world`.
 Records read those once when their own key is empty and leave the old keys in place, so
@@ -70,7 +71,11 @@ on exactly as the original would have (`tests/saves.test.ts` checks this tick fo
 Unit targets are object references, so the snapshot stores the target's id and restore
 points it back. A restored match starts paused.
 
-Both games clear their run when the match is decided, and the lobby's "New match" clears
+**Marble Dash** saves no run in progress. A run lasts a minute or two, and hiding the tab
+pauses it. It keeps only the best run per player name; names are matched without caring
+about case or spaces round them.
+
+Both BrickMaze TD and Hallway Siege clear their run when the match is decided, and the lobby's "New match" clears
 it too. Starting a new match always replaces the saved one: there is one run per game.
 
 ## Changing a save's shape

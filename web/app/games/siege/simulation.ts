@@ -378,7 +378,6 @@ function applyCommand(state: MatchState, cmd: Command) {
       return;
     }
     p.gold -= cost;
-    p.income += cost * ECONOMY.buildingIncomeShare;
     b.level++;
     const grow = levelMult(b.level) / levelMult(b.level - 1);
     b.maxHp = Math.round(b.maxHp * grow);

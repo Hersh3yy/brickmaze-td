@@ -17,6 +17,7 @@ import type {
   CellKind,
   Coord,
   Creep,
+  CreepTrait,
   FloatingText,
   GamePhase,
   GridCell,
@@ -30,6 +31,7 @@ import type {
 } from '../domain/types';
 import { computeTileModifiers } from '../domain/synergy';
 import { activeWorld } from '../worlds';
+import { WALK_STEPS, walkStep } from '../worlds/turns';
 import type { BoardLook } from '../worlds/types';
 import { spriteAtlas, VOXEL_CREEP_DIRS, VOXEL_TOWER_DIRS } from './spriteAtlas';
 
@@ -778,8 +780,7 @@ function warmVoxelSprites(frame: RenderFrameInput, key: number, budgetMs = 3) {
   for (const hero of [undefined, 'vanguard', 'warden'] as const) {
     for (const trait of hero ? (['normal'] as const) : CREEP_TRAITS) {
       for (let d = 0; d < VOXEL_CREEP_DIRS; d++) {
-        spriteAtlas.getVoxelCreep(trait, hero, d, 0);
-        spriteAtlas.getVoxelCreep(trait, hero, d, 1);
+        for (const step of WALK_STEPS) spriteAtlas.getVoxelCreep(trait, hero, d, step);
         if (spent()) return;
       }
     }
@@ -1051,11 +1052,15 @@ function drawCorpses(ctx: CanvasRenderingContext2D, nowSec: number) {
   }
 }
 
+/** Walk steps a second, where it is not 10: the boss is heavy, the Scurrier gallops. */
+const WALK_PACE: Partial<Record<CreepTrait, number>> = { boss: 7, swift: 14 };
+
 function drawCreep(ctx: CanvasRenderingContext2D, creep: Creep, nowSec: number) {
   const track = trackCreep(creep, nowSec);
-  const frameIdx: 0 | 1 = Math.floor(creep.animTime * 6) % 2 === 0 ? 0 : 1;
+  const step = walkStep(creep.animTime * (WALK_PACE[creep.trait] ?? 10));
+  const frameIdx = (step % 2) as 0 | 1;
   const voxel = spriteAtlas.hasVoxels()
-    ? spriteAtlas.getVoxelCreep(creep.trait, creep.hero, creepDir(creep), frameIdx)
+    ? spriteAtlas.getVoxelCreep(creep.trait, creep.hero, creepDir(creep), step)
     : null;
   const sprite = voxel
     ? voxel.canvas

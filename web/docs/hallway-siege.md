@@ -35,7 +35,7 @@ Real multiplayer is a separate project with its own planning session: the whole 
 
 These timings come from computer-only test matches.
 
-- **0:00** Each player starts with 180, enough for two buildings.
+- **0:00** Each player starts with 205, enough for a melee and a ranged building.
 - **About 0:30** The first units meet on the rug.
 - **About 2:00** The plots are full, and gold goes into upgrades. Kills pay a bounty, so the team that wins fights can push.
 - **8:00 (sudden death)** Castles take double damage, and the hallway slowly lights up.
@@ -58,12 +58,12 @@ The rules (`app/games/siege/rules.ts`) only use plain ids. Names, characters and
 
 | Rule id | Cost | Unit | Toys (Night Shift) | Mice (Wainscot Clan) |
 | --- | --- | --- | --- | --- |
-| `melee` | 80 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
-| `ranged` | 100 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
-| `heavy` | 170 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
-| `champion` | 320 | a unit every 50 s, 1500 health, bites around its target, Crush attack, Plated armour | **Rex Pen** sends Big Rexes | **Rat Throne** sends Cellar Kings |
-| `artillery` | 280 | a unit every 42 s, 320 health, reach 180, splash, Blast attack, Light armour | **Mech Hangar** sends Tin Titans | **Paper Mill** sends Paper Pilots |
-| `tower` | 300 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
+| `melee` | 90 | a unit every 15 s, 230 health, Jab attack, Guarded armour | **Soldier Tin** sends Clockwork Corporals | **Crumb Burrow** sends Scamps |
+| `ranged` | 115 | a unit every 19 s, 130 health, reach 100, Shot attack, Light armour | **Dino Den** sends Longnecks | **Straw Loft** sends Spitballers |
+| `heavy` | 195 | a unit every 30 s, 540 health, slow, Crush attack, Plated armour | **Toy Garage** sends Tipper Trucks | **Cellar Hollow** sends Gnawers (rats) |
+| `champion` | 370 | a unit every 50 s, 1500 health, bites around its target, Crush attack, Plated armour | **Rex Pen** sends Big Rexes | **Rat Throne** sends Cellar Kings |
+| `artillery` | 320 | a unit every 42 s, 320 health, reach 180, splash, Blast attack, Light armour | **Mech Hangar** sends Tin Titans | **Paper Mill** sends Paper Pilots |
+| `tower` | 345 | never moves, Spark attack, reach 130 | **Humming Top** | **Sprung Trap** |
 
 Damage by attack (rows) and armour (columns):
 
@@ -77,9 +77,9 @@ Damage by attack (rows) and armour (columns):
 In plain words: **melee beats ranged**, **ranged beats heavy**, and **heavy beats melee**. Heavy units also break buildings. A seeded test checks that each counter wins an even fight.
 
 **Other rules:**
-- A building adds 10% of its price to its owner's income.
-- An upgrade costs the building's price (to level 2), then 1.5 times its price (to level 3). Each level gives +30% health and damage.
-- A kill pays 10% of that unit's building price. Destroying a building pays 30% of its price.
+- A building adds 5.2% of its price to its owner's income. Upgrades do not.
+- An upgrade costs 1.5 times the building's price (to level 2), then twice its price (to level 3). Each level gives +30% health and damage.
+- A kill pays 6.1% of that unit's building price. Destroying a building pays 13% of its price.
 - Each player can have at most 40 units alive at once.
 - Castles have 5000 health. Every second they shoot at the three nearest attackers (30 damage each, reach 140).
 
@@ -230,3 +230,31 @@ Hiren's words: "gold at end is useless" and "on normal i almost lost and once i 
 **Measured after:**
 - **Equal computer teams:** 5 wins each. Every match ends with a fallen castle between 5:20 and 8:10. The lead changed sides 11 times in 10 matches (it was 4).
 - **Steady test player** (a fixed mix, never uses the new buys): wins 8 of 12 on Normal and none on Hard. A person who repairs, sends and buys back spells should do better.
+
+## Seventh round: a slower build-up, and never maxed out for long (22 Dec)
+
+Hiren's words: "not necesserily about speed but like cost of things etc, pace is high" and "for a long time i am maxed out" (on Normal). So units walk and fight as fast as before, and the economy is slower.
+
+**The cause:** upgrades raised income, so each one paid for the next faster and faster. The test player had all 12 buildings at level 3 at 3:30 of a 5:21 match, and ended it with 7,000 unspent.
+
+**What changed:**
+- **Upgrades no longer raise income.** Only buildings do.
+- **Upgrades cost more:** 1.5 times the building's price to level 2 and twice to level 3 (was 1 and 1.5 times), rounded to 5.
+- **Everything else costs about 15% more:** buildings, and with them Send now, plus castle repairs (175, then 60 more each time) and spell buy-backs (140, then 70 more each time).
+- **Building income and bounties stay the same in gold.** They are shares of the price, so the shares went down: 5.2% of a price to income (was 6%), 6.1% per kill (was 7%) and 13% for a building (was 15%). Without this, dearer buildings pay more too, and part of the change cancels out.
+- **The start still buys the opening pair:** 205 gold (was 180) for one melee and one ranged building.
+- **Normal opponents earn 79%** (was 72%), so Normal stays as hard as it was.
+
+**Measured on Normal, before and after** (300 seeded matches each, median times). "Steady" is the test player. "Keen" acts every half second, counters what it sees and builds the big ones. Neither uses repairs, buy-backs or Send now.
+
+| | Steady, before | Steady, after | Keen, before | Keen, after |
+| --- | --- | --- | --- | --- |
+| Plot full (12 buildings) | 1:57 | 2:18 | 2:41 | 3:06 |
+| Matches that ever max out | all | 39% | all | 25% |
+| Maxed out at, in those matches | 3:30 | 6:15 | 4:16 | 7:27 |
+| Average share of a match spent maxed out | 36% | 7% | 31% | 3% |
+| Gold left at the end | 7,025 | 234 | 9,887 | 300 |
+| Match length | 5:21 | 5:59 | 6:05 | 6:35 |
+| Wins | 81% | 79% | 87% | 90% |
+
+**Other difficulties** share the prices. Easy: still nearly always won, and almost never maxed out. Hard: easier for the steady player (2% to about 27% wins), about the same for the keen one (39% to about 44%). More income for the Hard opponents barely moved the first and hurt the second, so it stays at 80%.

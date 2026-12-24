@@ -12,6 +12,7 @@ import {
   type Difficulty,
   type UnitKind,
 } from '~/games/siege/rules';
+import { WALK_STEPS } from '~/game/worlds/turns';
 import { modelIconUrl, warmUp } from '~/games/siege/models';
 import { ARMOUR_NAMES, ATTACK_NAMES, GAME_TITLE, ROLES, SIDES, SPELL_TEXT, TAGLINE } from '~/games/siege/theme';
 import { runRecord, setupRecord } from '~/games/siege/saves';
@@ -151,10 +152,10 @@ function onKey(ev: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey);
-  // Bake every unit's 3D model in all facings while the start screen is up.
+  // Bake every unit's sprite in all facings while the start screen is up.
   void warmUp(
     ([0, 1] as const).flatMap((t) =>
-      BUILDING_LIST.map((kind) => ({ ch: SIDES[t].buildings[kind].character, team: t, frames: (t === 1 && kind !== 'tower' ? [0, 1] : [0]) as (0 | 1)[] }))
+      BUILDING_LIST.map((kind) => ({ ch: SIDES[t].buildings[kind].character, team: t, steps: kind === 'tower' ? WALK_STEPS.slice(0, 1) : WALK_STEPS }))
     )
   );
 });

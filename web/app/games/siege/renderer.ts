@@ -3,6 +3,7 @@
  * changes it. The floor, rug and castles are baked once into an offscreen canvas; sprites
  * are baked once per character, facing and flash; each frame only blits.
  */
+import { walkStep } from '~/game/worlds/turns';
 import { INK, type Character } from '~/lore/house';
 import {
   BOARD_H,
@@ -17,6 +18,7 @@ import {
   PLOT_ROWS,
   SUDDEN_DEATH_AT,
   TEAM_OF,
+  UNIT_STATS,
   castlePos,
   plotOrigin,
   type BuildingKind,
@@ -472,10 +474,9 @@ export class SiegeRenderer {
       x += Math.cos(u.angle) * push;
       y += Math.sin(u.angle) * push * 0.6;
     }
-    const step = u.moving ? Math.floor(state.time * 6 + u.id) % 2 : 0;
-    const isMouse = u.team === 1;
-    const frame = (isMouse ? step : 0) as 0 | 1;
-    const bob = !isMouse && step ? 1 : 0;
+    // Small quick units patter, big slow ones stride.
+    const pace = (5.5 * UNIT_STATS[u.kind].speed) / u.radius;
+    const step = u.moving ? walkStep(state.time * pace + u.id) : 0;
     const flash = state.time - u.hurtAt < 0.08;
     const feet = y + u.radius * 0.45;
     // The Paper Pilot glides a little above the floor; its shadow stays on the floor.
@@ -486,8 +487,8 @@ export class SiegeRenderer {
     ctx.ellipse(x, feet, u.radius * 0.95, u.radius * 0.38, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const s = modelSprite(ch, u.team, dirOf(u.angle), frame);
-    this.model(s, x, feet - bob - lift, { white: flash });
+    const s = modelSprite(ch, u.team, dirOf(u.angle), step);
+    this.model(s, x, feet - lift, { white: flash });
 
     if (u.rushUntil > state.time) {
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';

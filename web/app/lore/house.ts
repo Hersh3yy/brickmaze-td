@@ -9,7 +9,9 @@
  * Originality: folk toy archetypes and house mice only, no names or designs from any film,
  * game or toy line.
  */
+import type { SpriteArt } from '~/game/worlds/art';
 import { lightsOut } from '~/game/worlds/lightsOut';
+import { ART } from './art';
 import { lightsOutVoxels } from '~/game/worlds/lightsOutVoxels';
 import type { PaletteMap, SpriteGrid } from '~/game/worlds/types';
 import type { VoxelBuild, VoxelSculptor } from '~/game/worlds/voxel';
@@ -25,6 +27,8 @@ export interface Character {
    * 'C' is the paint colour each game fills in (an element, a team).
    */
   model: VoxelBuild;
+  /** Generated art (app/lore/art.ts); where set, Hallway Siege draws it instead of the model. */
+  art?: SpriteArt;
 }
 
 /** The voxel materials every house model uses. */
@@ -308,10 +312,131 @@ const PULLBACK_RACER: SpriteGrid = [
   '................',
 ];
 
+/**
+ * Ball Corporal: a Clockwork Corporal balancing on a toy basketball (our own design). The
+ * ball rolls; the rider stays upright and steps in place to keep his balance. A quarter
+ * turn of a square grid maps whole pixels onto whole pixels, so the ball's seams turn
+ * crisply in four frames. The rider's feet stand on the ball's top outline.
+ */
+const BALL_BODY: SpriteGrid = [
+  '....oooo....',
+  '..ooBBBBoo..',
+  '.oBBBBBBBBo.',
+  '.oBBBBBBBBo.',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  'oBBBBBBBBBDo',
+  '.oBBBBBBBDo.',
+  '.oDBBBBBDDo.',
+  '..ooDDDDoo..',
+  '....oooo....',
+];
+/** The seams: a curve on one side and a line a little off the middle, so every quarter turn looks different. */
+const BALL_SEAMS: [number, number][] = [
+  [4, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [4, 9],
+  [1, 6], [2, 6], [4, 6], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6], [10, 6],
+];
+const BALL_GLINT: [number, number, string][] = [
+  [7, 2, 'L'], [8, 2, 'L'], [8, 3, 'L'],
+];
+/** The rider, facing right: arms out for balance, legs apart (0) or together (1). */
+const RIDER: [SpriteGrid, SpriteGrid] = [
+  [
+    '...oooo...',
+    '..ogggGo..',
+    '.ooHHHHoo.',
+    '...oGgGo..',
+    'oooGGGGooo',
+    'oggGGGGGHo',
+    'oooGGGGooo',
+    '..KoHHHo..',
+    '...oGoGo..',
+    '..oGo.oGo.',
+    '..ooo.ooo.',
+  ],
+  [
+    '...oooo...',
+    '..ogggGo..',
+    '.ooHHHHoo.',
+    '...oGgGo..',
+    'oooGGGGooo',
+    'oggGGGGGHo',
+    'oooGGGGooo',
+    '..KoHHHo..',
+    '...oGGGo..',
+    '...oGGGo..',
+    '...ooooo..',
+  ],
+];
+/** Rows of the rider above the ball; his last row (the feet) sits on the ball's top row. */
+export const RIDER_ROWS = RIDER[0].length - 1;
+
+function ballFrame(quarterTurns: number): SpriteGrid {
+  const rows = BALL_BODY.map((r) => r.split(''));
+  for (const [x0, y0] of BALL_SEAMS) {
+    let x = x0;
+    let y = y0;
+    for (let i = 0; i < quarterTurns; i++) [x, y] = [11 - y, x];
+    if (rows[y]![x] === 'B' || rows[y]![x] === 'D') rows[y]![x] = 'S';
+  }
+  for (const [x, y, c] of BALL_GLINT) if (rows[y]![x] === 'B') rows[y]![x] = c;
+  const rider = RIDER[quarterTurns % 2]!;
+  const pad = (row: string) => `.${row}.`;
+  const top = rider.slice(0, RIDER_ROWS).map(pad);
+  const feet = pad(rider[RIDER_ROWS]!);
+  rows[0] = rows[0]!.map((c, i) => (feet[i] !== '.' ? feet[i]! : c));
+  return [...top, ...rows.map((r) => r.join(''))];
+}
+
+/** In 3D: an orange ball with dark seams and a green army man standing on top. */
+const BALL_CORPORAL_MODEL: VoxelBuild = {
+  size: [12, 12, 24],
+  sculpt(s, frame) {
+    // The baker's camera looks down at the floor, which stretches height on screen; a ball a
+    // little flatter than round comes out round.
+    const SQ = 0.8;
+    const R = 5.4;
+    const cz = R * SQ;
+    s.ell(6, 6, cz, R, R, R * SQ, 'b');
+    // Seams: one ring round the middle and one over the top, just proud of the skin.
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      s.ell(6 + Math.cos(a) * R, 6 + Math.sin(a) * R, cz, 0.45, 0.45, 0.45, 'E');
+      s.ell(6 + Math.cos(a) * R, 6, cz + Math.sin(a) * R * SQ, 0.45, 0.45, 0.45, 'E');
+    }
+    // The rider: legs, body, arms out, helmet. Built from the same parts as the army men.
+    const z = cz * 2 - 0.4;
+    const step = frame === 1 ? 0.6 : 0;
+    s.rod(6, 5 + step, z, 6, 5.4, z + 5, 1.1, 'G');
+    s.rod(6, 7 - step, z, 6, 6.6, z + 5, 1.1, 'G');
+    s.ell(6.1, 6, z + 7.4, 1.9, 2.8, 2.8, 'G');
+    s.box(4.4, 4.2, z + 5, 7.8, 7.8, z + 5.4, 'H');
+    s.rod(6, 3.6, z + 8.6, 6, 0.6, z + 8, 0.8, 'G');
+    s.rod(6, 8.4, z + 8.6, 6, 11.4, z + 8, 0.8, 'G');
+    s.ell(6.2, 6, z + 11.4, 1.5, 1.4, 1.6, 'G');
+    s.ell(6, 6, z + 12.9, 2.3, 2.4, 1.5, 'G');
+    s.cyl(6, 6, z + 12.2, z + 12.3, 2.9, 'H');
+    s.rod(3.8, 6, z + 8, 2.6, 6, z + 8.2, 0.5, 'K');
+  },
+};
+
 /** Toys of the house: the Night Shift. */
 export const TOYS = {
+  ballCorporal: {
+    name: 'Ball Corporal',
+    art: ART.ballCorporal,
+    about: 'A Clockwork Corporal who found a toy basketball under the sofa and taught himself to ride it.',
+    frames: [0, 1, 2, 3].map(ballFrame),
+    palette: {
+      o: INK, B: '#E8772E', L: '#F6A764', D: '#B5531A', S: '#3A1E12',
+      G: '#6E8B3D', g: '#A3BC62', H: '#465C25', K: '#E2B93A',
+    },
+    model: BALL_CORPORAL_MODEL,
+  },
   clockworkCorporal: {
     name: 'Clockwork Corporal',
+    art: ART.clockworkCorporal,
     about: 'A wind-up green plastic rifleman on a round base. First in, last to stop.',
     frames: [lo.turrets.repeater],
     palette: { ...lo.turretPalette, C: '#6E8B3D', L: '#A3BC62', D: '#465C25' },
@@ -319,6 +444,7 @@ export const TOYS = {
   },
   longneck: {
     name: 'Longneck',
+    art: ART.longneck,
     about: 'A blue plastic dinosaur that spits cherry stones further than any toy can reach.',
     frames: [LONGNECK],
     palette: { o: INK, B: '#3E7CC0', L: '#8EC0F0', D: '#24507F', E: INK },
@@ -326,6 +452,7 @@ export const TOYS = {
   },
   tipperTruck: {
     name: 'Tipper Truck',
+    art: ART.marbleTipper,
     about: 'A toy dump truck. Slow, heavy, and it backs into anything in its way.',
     frames: [TIPPER_TRUCK],
     model: vt.cannon,
@@ -333,6 +460,7 @@ export const TOYS = {
   },
   hummingTop: {
     name: 'Humming Top',
+    art: ART.hummingTop,
     about: 'A striped spinning top. Its hum hits every mouse that comes too close.',
     frames: [HUMMING_TOP],
     model: vt.pulse,
@@ -340,6 +468,7 @@ export const TOYS = {
   },
   bigRex: {
     name: 'Big Rex',
+    art: ART.bigRex,
     about: 'A big plastic T-Rex. Slow, loud, and it bites everything near what it bites.',
     frames: [LONGNECK],
     palette: { o: INK, B: '#4F8A3A', L: '#9BC97A', D: '#2F5A22', E: INK },
@@ -347,6 +476,7 @@ export const TOYS = {
   },
   tinTitan: {
     name: 'Tin Titan',
+    art: ART.tinTitan,
     about: 'A wind-up toy mech. It lobs big shots from far away and wobbles when it walks.',
     frames: [TIPPER_TRUCK],
     palette: { o: INK, Y: '#C9CFD8', L: '#F4F6F9', R: '#5FB0E8', D: '#2F6FA0', W: '#F2C230', K: '#2A2A30', k: '#8B8B95' },
@@ -375,6 +505,7 @@ const mouse = (body: string, light: string, dark: string, extra: PaletteMap = {}
 export const CLAN = {
   scamp: {
     name: 'Scamp',
+    art: ART.scamp,
     about: 'A brown house mouse. There is always one more.',
     frames: [...lo.creeps.normal],
     palette: lo.creepPalettes.normal,
@@ -382,6 +513,7 @@ export const CLAN = {
   },
   spitballer: {
     name: 'Spitballer',
+    art: ART.spitballer,
     about: 'A mouse with a drinking straw and a cheek full of chewed paper.',
     frames: SPITBALLER,
     model: SPITBALLER_MODEL,
@@ -389,6 +521,7 @@ export const CLAN = {
   },
   gnawer: {
     name: 'Gnawer',
+    art: ART.gnawer,
     about: 'A big grey cellar rat. Chews through wood, plastic and patience.',
     frames: lo.creeps.boss.map(uncrowned),
     palette: lo.creepPalettes.boss,
@@ -396,6 +529,7 @@ export const CLAN = {
   },
   cellarKing: {
     name: 'Cellar King',
+    art: ART.cellarKing,
     about: 'The biggest rat in the walls, in a bottle-cap crown. Old Gnawbone was one.',
     frames: lo.creeps.boss,
     palette: lo.creepPalettes.boss,
@@ -403,6 +537,7 @@ export const CLAN = {
   },
   paperPilot: {
     name: 'Paper Pilot',
+    art: ART.paperPilot,
     about: 'A mouse in brass goggles on a folded paper plane, dropping crumb bombs.',
     frames: lo.creeps.flier,
     palette: lo.creepPalettes.flier,
@@ -410,6 +545,7 @@ export const CLAN = {
   },
   sprungTrap: {
     name: 'Sprung Trap',
+    art: ART.sprungTrap,
     about: 'A mousetrap the mice stole and turned around. It snaps at toys now.',
     frames: [SPRUNG_TRAP],
     model: SPRUNG_TRAP_MODEL,
