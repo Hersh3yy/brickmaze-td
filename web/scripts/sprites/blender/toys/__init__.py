@@ -1,6 +1,9 @@
-"""Every modelled toy: its sprite's art id -> (builder, directions)."""
+"""
+Every modelled toy: its sprite's art id -> (builder, directions). A third entry is the radius
+of something that rolls: its frames are steps of half a turn forward instead of directions.
+"""
 
-from . import mice, siege, towers
+from . import dash, mice, siege, towers
 
 TOWER_DIRS = 16
 WALK_DIRS = 8
@@ -27,4 +30,8 @@ TOYS = {
     'spitballer': (siege.spitballer, WALK_DIRS),
     'gnawer': (siege.gnawer, WALK_DIRS),
     'sprungTrap': (siege.sprung_trap, WALK_DIRS),
+    # Ball Dash's hero, in two parts and in one.
+    'ballRider': (dash.ball_rider, WALK_DIRS),
+    'basketball': (dash.basketball, 8, dash.BALL_RADIUS),
+    'ballCorporal': (dash.ball_corporal, WALK_DIRS),
 }

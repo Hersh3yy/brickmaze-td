@@ -1,4 +1,5 @@
 import { ART } from '../../lore/art';
+import { TURNS } from './lightsOutTurns';
 import { lightsOutVoxels } from './lightsOutVoxels';
 import type { PaletteMap, SpriteGrid, WorldDefinition, WorldSprites } from './types';
 import {
@@ -66,6 +67,25 @@ const sprites: WorldSprites = {
       flier: ART.paperPilot,
     },
     heroes: { vanguard: ART.herald, warden: ART.mendwife },
+  },
+  turns: {
+    towers: {
+      repeater: { plain: TURNS.clockworkCorporal!, elite: TURNS.clockworkCorporalElite! },
+      cannon: { plain: TURNS.marbleTipper!, elite: TURNS.marbleTipperElite! },
+      pulse: { plain: TURNS.hummingTop!, elite: TURNS.hummingTopElite! },
+      sniper: { plain: TURNS.longneck!, elite: TURNS.longneckElite! },
+      harpoon: { plain: TURNS.tinDartbot!, elite: TURNS.tinDartbotElite! },
+    },
+    creeps: {
+      normal: TURNS.scamp!,
+      swarm: TURNS.nibbler!,
+      armored: TURNS.capshield!,
+      swift: TURNS.scurrier!,
+      regen: TURNS.sugarlump!,
+      boss: TURNS.cellarKing!,
+      flier: TURNS.paperPilot!,
+    },
+    heroes: { vanguard: TURNS.herald!, warden: TURNS.mendwife! },
   },
   elements: {
     kinetic: { c: '#C9A27E', l: '#EBD3B5', d: '#8A6544' },

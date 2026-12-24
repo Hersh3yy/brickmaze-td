@@ -3,6 +3,7 @@ import { activeWorld } from '../worlds';
 import { refineGrid } from '../worlds/refine';
 import type { AmmoElement, SpriteGrid, WorldDefinition } from '../worlds/types';
 import { bakeArt, type SpriteArt } from '../worlds/art';
+import { bakeTurn, type TurnArt, type WalkStep } from '../worlds/turns';
 import { bakeVoxelSprite, sculptModel, tonesFrom } from '../worlds/voxel';
 import type { VoxelBuild, VoxelModel } from '../worlds/voxel';
 
@@ -211,17 +212,18 @@ class PixelSpriteAtlas {
     if (!set) return null;
     const d = ((dir % VOXEL_TOWER_DIRS) + VOXEL_TOWER_DIRS) % VOXEL_TOWER_DIRS;
     const angle = (d * Math.PI * 2) / VOXEL_TOWER_DIRS;
+    const base = set.towers[type];
+    const scale = (base.scale ?? 1) * (elite ? (set.eliteScale ?? 1) : 1);
+    const turns = this.world().sprites.turns?.towers?.[type];
+    if (turns) return this.bakeTurned(`r:t:${type}:${elite ? 'e' : ''}`, turns[elite ? 'elite' : 'plain'], base, set.detail * scale, d, 0, elite);
     const art = this.world().sprites.art?.towers?.[type];
     if (art) {
-      const base = set.towers[type];
-      const scale = (base.scale ?? 1) * (elite ? (set.eliteScale ?? 1) : 1);
       return this.bakeArtSprite(`a:t:${type}:${elite ? 'e' : ''}`, art, base, set.detail * scale, angle, false, elite);
     }
     if (!elite) return this.bakeVoxel(`t:${type}:${element}:${d}`, `t:${type}`, set.towers[type], 0, angle, element);
     let build = this.eliteBuilds.get(type);
     if (!build) {
       // The Elite model: the normal one with its Elite parts on top, sculpted larger.
-      const base = set.towers[type];
       build = {
         ...base,
         scale: (base.scale ?? 1) * (set.eliteScale ?? 1),
@@ -236,7 +238,7 @@ class PixelSpriteAtlas {
   }
 
   /** A creep or escort hero baked walking in one of VOXEL_CREEP_DIRS directions (0 = right, clockwise). */
-  public getVoxelCreep(trait: CreepTrait, hero: HeroRole | undefined, dir: number, frame: 0 | 1): VoxelSprite | null {
+  public getVoxelCreep(trait: CreepTrait, hero: HeroRole | undefined, dir: number, step: WalkStep): VoxelSprite | null {
     const set = this.world().sprites.voxels;
     if (!set) return null;
     const heroBuild = hero ? set.heroes?.[hero] : undefined;
@@ -244,6 +246,11 @@ class PixelSpriteAtlas {
     const build = heroBuild ?? set.creeps[trait];
     const d = ((dir % VOXEL_CREEP_DIRS) + VOXEL_CREEP_DIRS) % VOXEL_CREEP_DIRS;
     const angle = (d * Math.PI * 2) / VOXEL_CREEP_DIRS;
+    const { turns } = this.world().sprites;
+    const turned = (hero && turns?.heroes?.[hero]) || turns?.creeps?.[trait];
+    if (turned) return this.bakeTurned(`r:${name}:${step}`, turned, build, set.detail * (build.scale ?? 1), d, step, false);
+    // The flat art and the voxel models only have two walk frames.
+    const frame = (step % 2) as 0 | 1;
     const art = (hero && this.world().sprites.art?.heroes?.[hero]) || this.world().sprites.art?.creeps?.[trait];
     if (art) return this.bakeArtSprite(`a:${name}:${frame}`, art, build, set.detail * (build.scale ?? 1), angle, frame === 1, false);
     return this.bakeVoxel(`${name}:${d}:${frame}`, `${name}:${frame}`, build, frame, (d * Math.PI * 2) / VOXEL_CREEP_DIRS, 'kinetic');
@@ -307,6 +314,21 @@ class PixelSpriteAtlas {
     const cached = this.voxelSprites.get(full);
     if (cached) return cached;
     const baked = bakeArt(art, build.size[2] * detail * ART_FIT, { mirror, bob });
+    if (elite) addTrim(baked.canvas, this.world().sprites.elite.trim);
+    const sprite: VoxelSprite = {
+      ...baked,
+      muzzle: build.muzzle ? [build.muzzle[0] * detail, build.muzzle[1] * detail] : undefined,
+    };
+    this.voxelSprites.set(full, sprite);
+    return sprite;
+  }
+
+  /** A Blender render in place of a voxel model, with the model's muzzle. One bake per facing. */
+  private bakeTurned(key: string, turns: TurnArt, build: VoxelBuild, detail: number, dir: number, step: WalkStep, elite: boolean): VoxelSprite {
+    const full = `${key}:${dir}`;
+    const cached = this.voxelSprites.get(full);
+    if (cached) return cached;
+    const baked = bakeTurn(turns, dir, step);
     if (elite) addTrim(baked.canvas, this.world().sprites.elite.trim);
     const sprite: VoxelSprite = {
       ...baked,

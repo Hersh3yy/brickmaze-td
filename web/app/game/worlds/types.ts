@@ -20,6 +20,7 @@ import type {
  */
 
 import type { SpriteArt } from './art';
+import type { TurnArt } from './turns';
 import type { MaterialMap, VoxelBuild } from './voxel';
 
 export type PaletteMap = Record<string, string>;
@@ -136,6 +137,15 @@ export interface WorldSprites {
     towers?: Partial<Record<TowerType, SpriteArt>>;
     creeps?: Partial<Record<CreepTrait, SpriteArt>>;
     heroes?: Partial<Record<HeroRole, SpriteArt>>;
+  };
+  /**
+   * Optional facings rendered from Blender models (see game/worlds/turns.ts), drawn instead
+   * of the flat art: towers in 16 directions with a larger Elite, creeps and heroes in 8.
+   */
+  turns?: {
+    towers?: Partial<Record<TowerType, { plain: TurnArt; elite: TurnArt }>>;
+    creeps?: Partial<Record<CreepTrait, TurnArt>>;
+    heroes?: Partial<Record<HeroRole, TurnArt>>;
   };
 }
 

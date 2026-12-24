@@ -5,20 +5,23 @@
  * - The wall (doors, a moonlit window, a picture, a clock) is baked once into a long tile
  *   and scrolls slower than the floor, so the hallway has depth.
  * - The floorboards are baked once into a short tile that scrolls with the ball.
- * - The mice and the ball are the house's pixel grids, baked once per frame and facing,
- *   then drawn at whole canvas pixels with smoothing off, so they stay crisp.
+ * - The mice, the ball and its rider are renders of their Blender models (turns.ts), baked
+ *   once per frame and facing, then drawn at whole canvas pixels, so they stay crisp.
  * - Furniture is drawn in code from a few flat colours with the house's INK outline.
  */
-import { bakeArt } from '~/game/worlds/art';
-import { INK, RIDER_ROWS, type Character } from '~/lore/house';
+import type { ArtSprite, SpriteArt } from '~/game/worlds/art';
+import { bakeTurn, walkStep, type TurnArt, type WalkStep } from '~/game/worlds/turns';
+import { ART } from '~/lore/art';
+import { INK, type Character } from '~/lore/house';
 import { BOARD_H, BOARD_W, BOWL_ROLL, FLOOR_Y, HERO_X, type ObstacleKind } from './rules';
 import { pilotY, type Obstacle, type RunEvent, type RunState } from './simulation';
-import { HERO, HERO_ART, THINGS } from './theme';
+import { HERO_ART, THINGS } from './theme';
+import { TURNS } from './turns';
 
 /** Canvas pixels per board pixel. */
 export const RES = 3;
 /** Board pixels per art pixel: the house's sprites are drawn at twice their grid size. */
-const ART = 2;
+const CELL = 2;
 
 const WALL_TILE = 960;
 const WALL_PARALLAX = 0.4;
@@ -95,54 +98,44 @@ interface Baked {
 }
 
 const sprites = new Map<string, Baked>();
+/** The Blender render of a house character, by its art. */
+const turnsOf = new Map<SpriteArt, TurnArt | undefined>(Object.entries(ART).map(([id, art]) => [art, TURNS[id]]));
+
 /**
- * A character facing right (or mirrored). With generated art it is baked at full screen
- * resolution, as tall as its pixel grid would be drawn, and bobs on odd frames.
+ * A character facing right (or left, with `flip`), rendered from its Blender model at full
+ * screen resolution to fit the box its pixel grid filled, so it matches the hit box.
+ * `frame` counts the steps of its walk. A character without a render falls back to its pixel grid.
  */
 function sprite(ch: Character, frame: number, flip: boolean): Baked {
-  const f = frame % (ch.art ? 2 : ch.frames.length);
+  const turns = ch.art && turnsOf.get(ch.art);
+  const f = turns ? walkStep(frame) : frame % ch.frames.length;
   const key = `${ch.name}:${f}:${flip ? 1 : 0}`;
   let b = sprites.get(key);
   if (!b) {
-    if (ch.art) {
-      // Fit inside the box the old pixel grid filled, so the art matches the hit box.
-      const grid = ch.frames[0]!;
-      const fit = Math.min(grid.length, (grid[0]!.length * ch.art.grid.length) / ch.art.grid[0]!.length);
-      const a = bakeArt(ch.art, fit * ART * RES, { mirror: flip, bob: f === 1 });
+    if (turns) {
+      const a = bakeTurn(turns, flip ? 1 : 0, f as WalkStep);
       b = { img: a.canvas, scale: 1 / RES, ground: a.groundY };
     } else {
       const img = bakeGrid(ch.frames[f]!, ch.palette, flip);
-      b = { img, scale: ART, ground: img.height };
+      b = { img, scale: CELL, ground: img.height };
     }
     sprites.set(key, b);
   }
   return b;
 }
 
-/** The ball art in its four quarter turns. */
-const heroParts = new Map<string, HTMLCanvasElement>();
-function heroBall(quarter: number): HTMLCanvasElement {
-  const key = `ball:${quarter}`;
-  let c = heroParts.get(key);
-  if (!c) {
-    const flat = bakeArt(HERO_ART.ball, 12 * ART * RES).canvas;
-    c = makeCanvas(flat.width, flat.width);
-    const ctx = c.getContext('2d')!;
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate((quarter * Math.PI) / 2);
-    ctx.drawImage(flat, -flat.width / 2, -flat.height / 2);
-    heroParts.set(key, c);
-  }
-  return c;
+/** Steps of roll in the ball's renders: half a turn, after which its seams repeat. */
+const ROLL_STEPS = HERO_ART.ball.facings.length;
+const balls = new Map<number, ArtSprite>();
+function heroBall(step: number): ArtSprite {
+  let b = balls.get(step);
+  if (!b) balls.set(step, (b = bakeTurn(HERO_ART.ball, step)));
+  return b;
 }
-const riders = new Map<boolean, { img: HTMLCanvasElement; ground: number }>();
-function heroRider(bob: boolean): { img: HTMLCanvasElement; ground: number } {
-  let r = riders.get(bob);
-  if (!r) {
-    const a = bakeArt(HERO_ART.rider, RIDER_ROWS * ART * RES, { bob });
-    r = { img: a.canvas, ground: a.groundY };
-    riders.set(bob, r);
-  }
+const riders = new Map<WalkStep, ArtSprite>();
+function heroRider(step: WalkStep): ArtSprite {
+  let r = riders.get(step);
+  if (!r) riders.set(step, (r = bakeTurn(HERO_ART.rider, 0, step)));
   return r;
 }
 
@@ -223,7 +216,7 @@ export class DashRenderer {
     this.floor ??= this.bakeFloor();
     this.shade ??= this.bakeShade();
 
-    // The seams turn with the distance rolled: a quarter turn per quarter of the rim.
+    // How far the ball has rolled, in radians: its rim is 12 board pixels from its middle.
     this.spin += Math.max(0, view.x - this.lastX) / 12;
     this.lastX = view.x;
 
@@ -269,7 +262,7 @@ export class DashRenderer {
 
   private drawHero(state: RunState, y: number) {
     const ctx = this.ctx;
-    const size = 12 * ART;
+    const size = 12 * CELL;
     // A shadow on the floor, smaller the higher the ball is.
     const lift = Math.max(0, FLOOR_Y - (y + 10));
     const sw = Math.max(6, 18 - lift / 8);
@@ -285,7 +278,6 @@ export class DashRenderer {
       ctx.fillRect(HERO_X - 32 + wob, Math.round(y), 14, 2);
       ctx.fillRect(HERO_X - 24 - wob, Math.round(y) + 6, 8, 2);
     }
-    const frame = state.crash ? 0 : Math.floor(this.spin) % 4;
     const snap = (v: number) => Math.round(v * RES) / RES;
     if (fast) {
       ctx.globalAlpha = 0.45;
@@ -295,14 +287,12 @@ export class DashRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    // The ball turns a quarter at a time under the rider; y is the ball's middle.
-    const ball = heroBall(frame);
-    const bw = ball.width / RES;
-    ctx.drawImage(ball, snap(HERO_X - bw / 2), snap(y - bw / 2), bw, bw);
-    const rider = heroRider(frame % 2 === 1);
-    const rw = rider.img.width / RES;
+    // The ball rolls under the rider; y is the ball's middle.
+    const ball = heroBall(Math.floor((this.spin / Math.PI) * ROLL_STEPS) % ROLL_STEPS);
+    ctx.drawImage(ball.canvas, snap(HERO_X - ball.groundX / RES), snap(y - (ball.groundY - ball.height / 2) / RES), ball.canvas.width / RES, ball.canvas.height / RES);
+    const rider = heroRider(state.crash ? 0 : walkStep(this.spin * 1.5));
     // His feet sink one art pixel into the top of the ball, so he stands on it.
-    ctx.drawImage(rider.img, snap(HERO_X - rw / 2), snap(y - size / 2 + ART / 2 - rider.ground / RES), rw, rider.img.height / RES);
+    ctx.drawImage(rider.canvas, snap(HERO_X - rider.groundX / RES), snap(y - size / 2 + CELL / 2 - rider.groundY / RES), rider.canvas.width / RES, rider.canvas.height / RES);
     if (state.crash) {
       // Seeing stars.
       const t = performance.now() / 200;
@@ -320,7 +310,7 @@ export class DashRenderer {
     const ch = THINGS[o.kind as Exclude<ObstacleKind, 'gate'>];
     const ctx = this.ctx;
     const walking = o.awake && !o.hit && o.speed > 0;
-    const frame = walking ? Math.floor(state.time * (o.kind === 'pilot' ? 6 : 9) + o.id) : 0;
+    const frame = walking ? Math.floor(state.time * (o.kind === 'pilot' ? 8 : 12) + o.id) : 0;
     let flip = true;
     const b0 = sprite(ch, frame, flip);
     const w = b0.img.width * b0.scale;

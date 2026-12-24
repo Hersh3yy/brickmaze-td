@@ -12,8 +12,10 @@ the house pixel grid.
 
 Every toy is rendered with one camera, so they share a scale and a ground point. A toy may
 be asked for at another size, as `bigRex@212` (the frame in pixels, a multiple of CELL): the
-same view with more or fewer art pixels, which is how siege-turns.mjs matches the sizes a game
-draws. `--out <folder>` writes somewhere other than raw/turns.
+same view with more or fewer art pixels, which is how game-turns.mjs matches the sizes a game
+draws. `--out <folder>` writes somewhere other than raw/turns, and `--only 0,4` renders just
+those directions. `--walk` renders the four steps of the walk (Kit.pose), every direction of
+one step before the next; a toy that has no legs to move is rendered once as usual.
 Direction 0 faces right on screen, then clockwise, like the sprite atlas.
 """
 
@@ -104,9 +106,9 @@ def scene(size=SIZE):
     return sc, plain
 
 
-def render(toy, dirs=None, size=SIZE, root_dir=RAW):
-    build, default_dirs = TOYS[toy]
-    dirs = dirs or default_dirs
+def render(toy, dirs=None, size=SIZE, root_dir=RAW, only=None, walk=False):
+    build, default_dirs, *rolls = TOYS[toy]
+    dirs = default_dirs if rolls else dirs or default_dirs
     sc, plain = scene(size)
     root = bpy.data.objects.new(toy, None)
     screen = bpy.data.objects.new('screen', None)
@@ -119,17 +121,27 @@ def render(toy, dirs=None, size=SIZE, root_dir=RAW):
     for name in os.listdir(out):
         if name.endswith('.png') and name[:-4].isdigit():
             os.remove(os.path.join(out, name))
-    for d in range(dirs):
-        # Clockwise on screen: direction 1 turns the face towards the viewer (down the screen).
-        root.rotation_euler = (0, 0, -2 * math.pi * d / dirs)
-        sc.render.filepath = os.path.join(out, f'{d:02d}.png')
+    steps = 4 if walk and kit.walks else 1
+    # One art pixel on the screen, as a height in the scene.
+    pixel = ORTHO * CELL / size / math.cos(math.radians(ELEVATION))
+    for step, d in [(s, d) for s in range(steps) for d in only or range(dirs)]:
+        tilt, lift = kit.pose(step, pixel) if steps > 1 else (0, 0)
+        if rolls:
+            # Rolling to the right about its middle, which sits a radius above the floor.
+            root.location = (0, 0, rolls[0])
+            root.rotation_euler = (0, math.pi * d / dirs, 0)
+        else:
+            # Clockwise on screen: direction 1 turns the face towards the viewer (down the screen).
+            root.location = (0, 0, lift)
+            root.rotation_euler = (tilt, 0, -2 * math.pi * d / dirs)
+        sc.render.filepath = os.path.join(out, f'{step * dirs + d:02d}.png')
         bpy.ops.render.render(write_still=True)
     # The ground point in art pixels, for when the game draws these.
     ground_row = (size / 2 + LOOK_AT[2] * math.cos(math.radians(ELEVATION)) * size / ORTHO) / CELL
-    meta = {'dirs': dirs, 'cell': CELL, 'ground': [size / CELL / 2, round(ground_row, 1)], 'tones': {k: tones_of(k) for k in kit.mats}}
+    meta = {'dirs': dirs, 'steps': steps, 'cell': CELL, 'ground': [size / CELL / 2, round(ground_row, 1)], 'tones': {k: tones_of(k) for k in kit.mats}}
     with open(os.path.join(out, 'meta.json'), 'w') as f:
         json.dump(meta, f, indent=1)
-    print(f'rendered {toy}: {dirs} directions')
+    print(f'rendered {toy}: {dirs} directions, {steps} steps')
 
 
 def main():
@@ -139,6 +151,14 @@ def main():
         at = args.index('--out')
         out = os.path.abspath(args[at + 1])
         del args[at : at + 2]
+    only = None
+    if '--only' in args:
+        at = args.index('--only')
+        only = [int(d) for d in args[at + 1].split(',')]
+        del args[at : at + 2]
+    walk = '--walk' in args
+    if walk:
+        args.remove('--walk')
     dirs = int(args.pop()) if args and args[-1].isdigit() else None
     wanted = [a.partition('@') for a in (list(TOYS) if not args or args == ['all'] else args)]
     names = [n for n, _, _ in wanted]
@@ -146,7 +166,7 @@ def main():
     if unknown:
         sys.exit(f'unknown toys {unknown}; known: {list(TOYS)}')
     for name, _, size in wanted:
-        render(name, dirs, int(size or SIZE), out)
+        render(name, dirs, int(size or SIZE), out, only, walk)
 
 
 main()

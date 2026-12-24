@@ -15,7 +15,8 @@ def clockwork_corporal(k):
     a = Art(0.335, 20, 59.5)
     r = a.r
 
-    # The round base.
+    # The round base. His feet are cast onto it, so he walks by rocking from side to side.
+    k.rock = (9, 5.5)
     k.lathe((0, 0, 0), [(0, 0), (5.5, 0), (5.85, 0.3), (5.9, 0.6), (5.7, 0.95), (5.3, 1.18), (4.8, 1.25), (0, 1.25)], 'H')
 
     # Legs in a firing stance: the left foot (far side) forward, the right one back.
@@ -202,9 +203,15 @@ def longneck(k):
         k.plain(k.ball(a(61.6, 4.6, y * r(2.1)), r(0.9), 'E'))
 
     # Four legs, the far pair a step ahead and a shade darker.
-    for col, top, y, key in ((22.5, 40, -r(7.5), 'I:1'), (39, 40, -r(7.5), 'I:1'), (30.5, 43, r(7), 'I:1'), (46, 43, r(7), 'I:2')):
-        k.tube([a(col, top, y * 0.8), a(col - 0.3, 48, y), a(col, 53.5, y)], [r(5), r(3.7), r(3.5)], key)
-        k.lathe(a(col + 0.6, 56.5, y), [(0, 0), (r(4.6), 0), (r(4.4), r(2.6)), (r(2.6), r(4.2)), (0, r(4.2))], key)
+    for col, top, y, key, turn in (
+        (22.5, 40, -r(7.5), 'I:1', (-20, 20)),
+        (39, 40, -r(7.5), 'I:1', (20, -20)),
+        (30.5, 43, r(7), 'I:1', (20, -20)),
+        (46, 43, r(7), 'I:2', (-20, 20)),
+    ):
+        with k.leg(a(col, 38, y * 0.8), turn):
+            k.tube([a(col, top, y * 0.8), a(col - 0.3, 48, y), a(col, 53.5, y)], [r(5), r(3.7), r(3.5)], key)
+            k.lathe(a(col + 0.6, 56.5, y), [(0, 0), (r(4.6), 0), (r(4.4), r(2.6)), (r(2.6), r(4.2)), (0, r(4.2))], key)
 
 
 def tin_dartbot(k):

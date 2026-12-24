@@ -41,6 +41,8 @@ ART_TONES = {
     'rat': ['#9E9AA0', '#746C73', '#57505A', '#423E45'],
     'wood': ['#F5C77D', '#DAA566', '#A6713E', '#7A4F28'],
     'steel': ['#B5BFC8', '#92A0AC', '#5F717E', '#47515D'],
+    'hide': ['#F5A260', '#E6722C', '#C25A1C', '#A64B16'],
+    'seam': ['#2A1A20', '#2A1A20', '#2A1A20', '#2A1A20'],
     'cheese': ['#F5C77D', '#DFA855', '#C98A3A', '#986330'],
 }
 
@@ -227,7 +229,19 @@ class Kit:
         # Things that stay put on screen while the toy turns (the top's hum lines).
         self.screen = screen
         self.mats = {}
-        self.parent = root
+        # Everything but the legs hangs on the body, which rises as the legs pass each other.
+        self.body = self._empty('body', root)
+        self.parent = self.body
+        self.legs = []
+        self.sways = []
+        # For toys on a base: degrees they rock from side to side, and the base's radius.
+        self.rock = None
+
+    def _empty(self, name, parent):
+        obj = bpy.data.objects.new(name, None)
+        self.collection.objects.link(obj)
+        obj.parent = parent
+        return obj
 
     def mat(self, key):
         if key not in self.mats:
@@ -245,15 +259,68 @@ class Kit:
         obj = bpy.data.objects.new(name, mesh)
         self.collection.objects.link(obj)
         obj.parent = self.parent
+        # Parts are modelled in place, so a joint must not move them by where it sits.
+        obj.matrix_parent_inverse = Matrix.Translation(-self.parent.location)
         return obj
 
     @contextmanager
-    def fixed(self):
-        self.parent = self.screen
+    def _under(self, parent):
+        before, self.parent = self.parent, parent
         try:
             yield
         finally:
-            self.parent = self.root
+            self.parent = before
+
+    def fixed(self):
+        return self._under(self.screen)
+
+    def _joint(self, name, at, parent):
+        joint = self._empty(name, parent)
+        joint.location = at
+        return joint
+
+    def leg(self, hip, turn=(0, 0), slide=(0, 0)):
+        """
+        The parts made inside are one leg. Over half a walk cycle it turns about the hip from
+        the first angle to the second (degrees from how it is modelled, forward is positive)
+        and slides along the floor likewise (units); the other half brings it back.
+        """
+        joint = self._joint('leg', hip, self.root)
+        self.legs.append((joint, Vector(hip), turn, slide))
+        return self._under(joint)
+
+    def sway(self, at, degrees):
+        """The parts made inside swing from side to side about `at` (a tail, a scarf)."""
+        joint = self._joint('sway', at, self.parent)
+        self.sways.append((joint, degrees))
+        return self._under(joint)
+
+    @property
+    def walks(self):
+        return bool(self.legs or self.sways or self.rock)
+
+    def pose(self, step, pixel):
+        """
+        Step 0 to 3 of the walk: one leg forward, passing, the other forward, passing. `pixel`
+        is one art pixel in units: the body rises by one, the passing foot lifts by two.
+        Returns how far the whole toy tilts sideways (radians) and lifts for it.
+        """
+        along = (0, 0.5, 1, 0.5)[step]
+        side = (0, 1, 0, -1)[step]
+        for joint, hip, turn, slide in self.legs:
+            angle, shift = (a + (b - a) * along for a, b in (turn, slide))
+            # The foot is off the floor while it comes forward, and on it while it goes back.
+            forward = 1 if turn[1] - turn[0] + slide[1] - slide[0] > 0 else -1
+            joint.location = hip + Vector((shift, 0, 2 * pixel if side == forward else 0))
+            joint.rotation_euler = (0, -math.radians(angle), 0)
+        for joint, degrees in self.sways:
+            joint.rotation_euler = (0, 0, math.radians(degrees * side))
+        self.body.location = (0, 0, pixel if self.legs and side else 0)
+        if not self.rock:
+            return 0, 0
+        degrees, radius = self.rock
+        tilt = math.radians(degrees * side)
+        return tilt, radius * abs(math.sin(tilt))
 
     def plain(self, *objs):
         """No ink line round these: small details keep their own colour."""
