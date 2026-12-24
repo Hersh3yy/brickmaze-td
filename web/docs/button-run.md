@@ -2,7 +2,7 @@
 
 Working title: **Button Run**. Other ideas: *Skirting Board Rally*, *Lights Out Lap*, *The Button Heist*. Hiren picks the real one.
 
-**Status (10 Dec 2026):** a first playable version is on the `button-run` branch, which is not pushed. Open `/button-run`. Hiren's answers to the four design questions are at the end. It has not been played in a browser yet: tests, type check and the static build pass, and the drawing code was run against a stand-in canvas.
+**Status (24 Dec 2026):** merged into `main` and playable at `/button-run`. The racer, the mice and the top are drawn from Blender models. Hiren's answers to the four design questions are at the end. Nobody has played a full run by hand yet, so the difficulty numbers are still a first guess.
 
 The genre comes from an old browser game Hiren liked: a small boat collects coins while homing mines chase it. Only the genre and its mechanics come along. Every name, character, number, board and piece of art is our own.
 
